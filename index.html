@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Журнал группы</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #3b82f6;
+            --green: #10b981;
+            --red: #ef4444;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; padding-bottom: 40px; }
+        .header { background: var(--card); padding: 16px; border-radius: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
+        .date-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .date-nav button { background: var(--border); color: var(--text); border: none; padding: 8px 14px; border-radius: 10px; font-size: 16px; font-weight: bold; }
+        .date-title { font-size: 18px; font-weight: 700; text-align: center; }
+        .day-badge { text-align: center; color: var(--accent); font-size: 14px; font-weight: 600; }
+        
+        .add-box { display: flex; gap: 8px; margin-bottom: 16px; }
+        .add-box input { flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 12px; font-size: 15px; outline: none; }
+        .add-box button { background: var(--accent); color: white; border: none; padding: 0 18px; border-radius: 12px; font-weight: 600; font-size: 15px; }
+
+        .student-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+        .student-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .student-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .student-name { font-size: 16px; font-weight: 600; }
+        .missed-badge { font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 600; background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+        .missed-badge.zero { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+        .del-btn { background: none; border: none; color: var(--red); font-size: 18px; padding: 4px 8px; }
+        
+        .lessons-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+        .lesson-btn { flex: 1; min-width: 38px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-weight: 700; font-size: 14px; transition: 0.15s; }
+        .lesson-btn.active { background: var(--green); color: #052e16; border-color: var(--green); }
+        .lesson-btn.rv { min-width: 46px; }
+
+        .summary-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-top: 20px; }
+        .summary-title { font-size: 16px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .copy-btn { background: var(--accent); color: white; border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+        .summary-text { font-size: 14px; line-height: 1.6; color: var(--muted); white-space: pre-line; }
+        .sunday-msg { text-align: center; padding: 30px; color: var(--muted); font-size: 16px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="date-nav">
+        <button onclick="changeDate(-1)">◀</button>
+        <div class="date-title" id="dateDisplay"></div>
+        <button onclick="changeDate(1)">▶</button>
+    </div>
+    <div class="day-badge" id="dayDisplay"></div>
+</div>
+
+<div class="add-box">
+    <input type="text" id="newStudent" placeholder="Фамилия Имя одногруппника...">
+    <button onclick="addStudent()">+</button>
+</div>
+
+<div id="studentsList"></div>
+
+<div class="summary-card" id="summaryBlock">
+    <div class="summary-title">
+        <span>Итоги за день</span>
+        <button class="copy-btn" onclick="copyReport()">Копировать</button>
+    </div>
+    <div class="summary-text" id="summaryText"></div>
+</div>
+
+<script>
+    let currentDate = new Date();
+    let students = JSON.parse(localStorage.getItem('group_students')) || ['Иванов Алексей', 'Петров Даня', 'Сидоров Игорь'];
+    let attendance = JSON.parse(localStorage.getItem('group_attendance')) || {};
+
+    const daysOfWeek = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+
+    function getDateKey(date) {
+        return date.toISOString().split('T');
+    }
+
+    function getLessonsForDay(dayIndex) {
+        if (dayIndex === 0) return [];
+        if (dayIndex === 1) return ['Р/В', '1', '2', '3', '4', '5', '6'];
+        return ['1', '2', '3', '4', '5', '6'];
+    }
+
+    function save() {
+        localStorage.setItem('group_students', JSON.stringify(students));
+        localStorage.setItem('group_attendance', JSON.stringify(attendance));
+        render();
+    }
+
+    function changeDate(offset) {
+        currentDate.setDate(currentDate.getDate() + offset);
+        render();
+    }
+
+    function addStudent() {
+        const input = document.getElementById('newStudent');
+        const name = input.value.trim();
+        if (name && !students.includes(name)) {
+            students.push(name);
+            input.value = '';
+            save();
+        }
+    }
+
+    function removeStudent(index) {
+        if (confirm('Удалить ' + students[index] + ' из списка?')) {
+            students.splice(index, 1);
+            save();
+        }
+    }
+
+    function toggleLesson(student, lesson) {
+        const key = getDateKey(currentDate);
+        if (!attendance[key]) attendance[key] = {};
+        if (!attendance[key][student]) attendance[key][student] = [];
+
+        const idx = attendance[key][student].indexOf(lesson);
+        if (idx > -1) {
+            attendance[key][student].splice(idx, 1);
+        } else {
+            attendance[key][student].push(lesson);
+        }
+        save();
+    }
+
+    function render() {
+        const key = getDateKey(currentDate);
+        const dayIndex = currentDate.getDay();
+        const lessons = getLessonsForDay(dayIndex);
+        const totalLessons = lessons.length;
+
+        const options = { day: 'numeric', month: 'long', year: 'numeric' };
+        document.getElementById('dateDisplay').innerText = currentDate.toLocaleDateString('ru-RU', options);
+        document.getElementById('dayDisplay').innerText = daysOfWeek[dayIndex];
+
+        const listEl = document.getElementById('studentsList');
+        const summaryBlock = document.getElementById('summaryBlock');
+
+        if (totalLessons === 0) {
+            listEl.innerHTML = '<div class="sunday-msg">Сегодня выходной! Пар нет 🎉</div>';
+            summaryBlock.style.display = 'none';
+            return;
+        }
+
+        summaryBlock.style.display = 'block';
+        listEl.innerHTML = '';
+
+        students.forEach((student, idx) => {
+            const studentLessons = (attendance[key] && attendance[key][student]) || [];
+            const attendedCount = studentLessons.length;
+            const missedCount = totalLessons - attendedCount;
+            
+            const badgeClass = missedCount === 0 ? 'missed-badge zero' : 'missed-badge';
+            const badgeText = missedCount === 0 ? 'Без пропусков' : `Пропущено: ${missedCount}`;
+
+            let buttonsHtml = lessons.map(l => {
+                const isActive = studentLessons.includes(l) ? 'active' : '';
+                const isRv = l === 'Р/В' ? 'rv' : '';
+                return `<button class="lesson-btn ${isActive} ${isRv}" onclick="toggleLesson('${student}', '${l}')">${l}</button>`;
+            }).join('');
+
+            listEl.innerHTML += `
+                <div class="student-card">
+                    <div class="student-top">
+                        <div class="student-info">
+                            <span class="student-name">${student}</span>
+                            <span class="${badgeClass}">${badgeText}</span>
+                        </div>
+                        <button class="del-btn" onclick="removeStudent(${idx})">✕</button>
+                    </div>
+                    <div class="lessons-grid">${buttonsHtml}</div>
+                </div>
+            `;
+        });
+
+        updateSummary(key, totalLessons);
+    }
+
+    function updateSummary(key, totalLessons) {
+        const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+        let report = `Посещаемость за ${dateStr} (${daysOfWeek[currentDate.getDay()]}):\nВсего пар: ${totalLessons}\n\n`;
+
+        students.forEach(student => {
+            const attended = (attendance[key] && attendance[key][student]) ? attendance[key][student].length : 0;
+            const missed = totalLessons - attended;
+            report += `• ${student} — был: ${attended} | пропущено: ${missed}\n`;
+        });
+
+        document.getElementById('summaryText').innerText = report;
+    }
+
+    function copyReport() {
+        const text = document.getElementById('summaryText').innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.querySelector('.copy-btn');
+            btn.innerText = 'Скопировано!';
+            setTimeout(() => btn.innerText = 'Копировать', 1500);
+        });
+    }
+
+    render();
+</script>
+</body>
+</html>
