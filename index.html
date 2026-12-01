@@ -81,8 +81,13 @@
     const daysOfWeek = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
 
     function getDateKey(date) {
-        return date.toISOString().split('T');
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
     }
+
+    let lastTodayKey = getDateKey(new Date());
 
     function getLessonsForDay(dayIndex) {
         if (dayIndex === 0) return [];
@@ -206,6 +211,26 @@
             setTimeout(() => btn.innerText = 'Копировать', 1500);
         });
     }
+
+    // Автоматическое переключение на новый день при смене суток
+    function checkDateChange() {
+        const now = new Date();
+        const todayKey = getDateKey(now);
+        if (todayKey !== lastTodayKey) {
+            const wasViewingToday = getDateKey(currentDate) === lastTodayKey;
+            lastTodayKey = todayKey;
+            if (wasViewingToday) {
+                currentDate = new Date();
+                render();
+            }
+        }
+    }
+
+    setInterval(checkDateChange, 30000);
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkDateChange();
+    });
 
     render();
 </script>
