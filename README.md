@@ -1,9 +1,10 @@
 # Ohh-My-Group
-OHHHH this site only my group used
+OHHHH, this site is used only by my group!
 
-This site helped leader of class/group in school and college.
+This site helps class and group leaders in school or college.
 
-Options:
-1. Who go to work how don't
-2. This is to many WOW!
+Features:
+1. Track who came to class and who skipped
+2. This is too many WOW 🔥
+
    
