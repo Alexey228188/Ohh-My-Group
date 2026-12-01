@@ -28,11 +28,15 @@
         .add-box button { background: var(--accent); color: white; border: none; padding: 0 18px; border-radius: 12px; font-weight: 600; font-size: 15px; }
 
         .student-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
-        .student-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-        .student-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .student-name { font-size: 16px; font-weight: 600; }
+        .student-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; }
+        .student-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+        .student-name { font-size: 16px; font-weight: 600; word-break: break-word; }
         .missed-badge { font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 600; background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
         .missed-badge.zero { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+        .student-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+        .act-btn { background: none; border: none; color: var(--muted); font-size: 15px; padding: 4px 7px; border-radius: 8px; }
+        .act-btn:active { background: var(--border); }
+        .act-btn:disabled { opacity: 0.25; }
         .del-btn { background: none; border: none; color: var(--red); font-size: 18px; padding: 4px 8px; }
         
         .lessons-grid { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -95,6 +99,14 @@
         return ['1', '2', '3', '4', '5', '6'];
     }
 
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
     function save() {
         localStorage.setItem('group_students', JSON.stringify(students));
         localStorage.setItem('group_attendance', JSON.stringify(attendance));
@@ -123,8 +135,48 @@
         }
     }
 
-    function toggleLesson(student, lesson) {
+    function renameStudent(index) {
+        const oldName = students[index];
+        const input = prompt('Новое имя для «' + oldName + '»:', oldName);
+        if (input === null) return;
+        const newName = input.trim();
+        if (!newName || newName === oldName) return;
+        if (students.includes(newName)) {
+            alert('Такое имя уже есть в списке');
+            return;
+        }
+        // Переносим все отметки со старого имени на новое во всех днях
+        Object.keys(attendance).forEach(dateKey => {
+            const day = attendance[dateKey];
+            if (day && Object.prototype.hasOwnProperty.call(day, oldName)) {
+                day[newName] = day[oldName];
+                delete day[oldName];
+            }
+        });
+        students[index] = newName;
+        save();
+    }
+
+    function moveStudent(index, dir) {
+        const newIndex = index + dir;
+        if (newIndex < 0 || newIndex >= students.length) return;
+        const tmp = students[index];
+        students[index] = students[newIndex];
+        students[newIndex] = tmp;
+        save();
+    }
+
+    function toggleLesson(studentIndex, lesson) {
         const key = getDateKey(currentDate);
+        const todayKey = getDateKey(new Date());
+
+        // Редактирование прошедшего дня — только после подтверждения
+        if (key < todayKey) {
+            const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            if (!confirm('Изменить посещаемость за прошедший день (' + dateStr + ')?')) return;
+        }
+
+        const student = students[studentIndex];
         if (!attendance[key]) attendance[key] = {};
         if (!attendance[key][student]) attendance[key][student] = [];
 
@@ -170,17 +222,22 @@
             let buttonsHtml = lessons.map(l => {
                 const isActive = studentLessons.includes(l) ? 'active' : '';
                 const isRv = l === 'Р/В' ? 'rv' : '';
-                return `<button class="lesson-btn ${isActive} ${isRv}" onclick="toggleLesson('${student}', '${l}')">${l}</button>`;
+                return `<button class="lesson-btn ${isActive} ${isRv}" onclick="toggleLesson(${idx}, '${l}')">${l}</button>`;
             }).join('');
 
             listEl.innerHTML += `
                 <div class="student-card">
                     <div class="student-top">
                         <div class="student-info">
-                            <span class="student-name">${student}</span>
+                            <span class="student-name">${escapeHtml(student)}</span>
                             <span class="${badgeClass}">${badgeText}</span>
                         </div>
-                        <button class="del-btn" onclick="removeStudent(${idx})">✕</button>
+                        <div class="student-actions">
+                            <button class="act-btn" title="Выше" onclick="moveStudent(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
+                            <button class="act-btn" title="Ниже" onclick="moveStudent(${idx}, 1)" ${idx === students.length - 1 ? 'disabled' : ''}>▼</button>
+                            <button class="act-btn" title="Переименовать" onclick="renameStudent(${idx})">✎</button>
+                            <button class="del-btn" onclick="removeStudent(${idx})">✕</button>
+                        </div>
                     </div>
                     <div class="lessons-grid">${buttonsHtml}</div>
                 </div>
