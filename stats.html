@@ -343,7 +343,7 @@
     }
 
     function getLessonsForDay(dayIndex) {
-        if (dayIndex === 0) return [];
+        if (dayIndex === 0) return []; // Воскресенье
         if (dayIndex === 1) return ['Р/В', '1', '2', '3', '4', '5', '6'];
         return ['1', '2', '3', '4', '5', '6'];
     }
@@ -358,17 +358,6 @@
         return parts[0];
     }
 
-    // Проверка: есть ли в этот день хотя бы одна отметка присутствия у кого-либо из текущих студентов
-    function hasAnyAttendance(key) {
-        const dayData = attendance[key];
-        if (!dayData || typeof dayData !== 'object') return false;
-        for (let i = 0; i < students.length; i++) {
-            const arr = dayData[students[i]];
-            if (Array.isArray(arr) && arr.length > 0) return true;
-        }
-        return false;
-    }
-
     function setPeriod(period) {
         currentPeriod = period;
         document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -377,48 +366,59 @@
         updateDashboard();
     }
 
+    // Генерация всех будних дней за выбранный период (включая сегодняшний)
     function getFilteredDates() {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         
-        let targetMonth = today.getMonth();
-        let targetYear = today.getFullYear();
-
-        if (currentPeriod === 'past') {
-            targetMonth -= 1;
-            if (targetMonth < 0) {
-                targetMonth = 11;
-                targetYear -= 1;
+        let startDate, endDate = new Date(today);
+        
+        if (currentPeriod === 'current') {
+            startDate = new Date(today.getFullYear(), today.getMonth(), 1);
+        } else if (currentPeriod === 'past') {
+            let m = today.getMonth() - 1;
+            let y = today.getFullYear();
+            if (m < 0) { m = 11; y -= 1; }
+            startDate = new Date(y, m, 1);
+            endDate = new Date(y, m + 1, 0);
+        } else {
+            // 'all' — берём от самой ранней даты в базе (или от сегодняшней, если база пуста)
+            let earliest = null;
+            for (let key in attendance) {
+                const parts = key.split('-');
+                if (parts.length === 3) {
+                    const d = new Date(parts[0], parts[1]-1, parts[2]);
+                    if (!isNaN(d.getTime())) {
+                        if (!earliest || d < earliest) earliest = d;
+                    }
+                }
             }
+            startDate = earliest ? new Date(earliest) : new Date(today);
+            if (startDate > today) startDate = new Date(today);
         }
-
+        
+        if (endDate > today) endDate = new Date(today);
+        
         const dates = [];
-        for (let key in attendance) {
-            const parts = key.split('-');
-            if (parts.length !== 3) continue;
-            const d = new Date(parts[0], parts[1] - 1, parts[2]);
-            d.setHours(0, 0, 0, 0);
-
-            if (d > today || d.getDay() === 0) continue;
-
-            if (currentPeriod === 'current' || currentPeriod === 'past') {
-                if (d.getMonth() !== targetMonth || d.getFullYear() !== targetYear) continue;
+        let current = new Date(startDate);
+        
+        while (current <= endDate) {
+            const dayOfWeek = current.getDay();
+            if (dayOfWeek !== 0) { // Исключаем воскресенья
+                const key = `${current.getFullYear()}-${String(current.getMonth()+1).padStart(2,'0')}-${String(current.getDate()).padStart(2,'0')}`;
+                dates.push({ date: new Date(current), key: key });
             }
-
-            // КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: день учитывается, только если есть хотя бы одна отметка
-            if (!hasAnyAttendance(key)) continue;
-
-            dates.push({ date: d, key: key });
+            current.setDate(current.getDate() + 1);
         }
-
-        dates.sort((a, b) => a.date - b.date);
+        
         return dates;
     }
 
     function updateDashboard() {
         loadData();
 
-        if (students.length === 0 || Object.keys(attendance).length === 0) {
+        // Если студентов нет — показываем заглушку
+        if (students.length === 0) {
             document.getElementById('emptyState').style.display = 'block';
             document.getElementById('emptyState').innerHTML = 'Данных пока недостаточно для графиков.<br>Добавьте студентов и отметьте посещаемость в журнале.';
             document.getElementById('dashboard').style.display = 'none';
@@ -430,7 +430,7 @@
         
         if (filteredDates.length === 0) {
             document.getElementById('emptyState').style.display = 'block';
-            document.getElementById('emptyState').innerHTML = 'За выбранный период данных нет.';
+            document.getElementById('emptyState').innerHTML = 'За выбранный период учебных дней ещё не наступило.';
             document.getElementById('dashboard').style.display = 'none';
             document.getElementById('filters').style.display = 'flex';
             return;
@@ -505,6 +505,8 @@
                 const lessons = getLessonsForDay(item.date.getDay());
                 if (lessons.length === 0) return;
                 total += lessons.length;
+                // Если в этот день вообще нет данных (attendance[item.key] === undefined), то stLessons = []
+                // Студент автоматически получает 0 посещений и все пропуски за этот день
                 const stLessons = attendance[item.key]?.[st] || [];
                 attended += stLessons.length;
             });
@@ -532,7 +534,6 @@
 
         const ctx = document.getElementById('rankChart').getContext('2d');
 
-        // Адаптивный размер шрифта для оси Y
         const isMobile = window.innerWidth <= 600;
         const fontSize = isMobile ? 10.5 : 11;
 
@@ -543,26 +544,26 @@
                 datasets: [{
                     label: 'Посещаемость (%)',
                     data: dataPercent,
-                    backgroundColor: '#10b981', // Единый зелёный цвет
-                    barPercentage: 0.6,         // Зазоры между полосами
-                    categoryPercentage: 0.8,    // Отступы между категориями
-                    borderRadius: { topRight: 4, bottomRight: 4 }, // Скругление правого края
+                    backgroundColor: '#10b981',
+                    barPercentage: 0.6,
+                    categoryPercentage: 0.8,
+                    borderRadius: { topRight: 4, bottomRight: 4 },
                     borderSkipped: false
                 }]
             },
             options: {
                 indexAxis: 'y',
                 responsive: true,
-                maintainAspectRatio: false, // Важно для работы динамической высоты
+                maintainAspectRatio: false,
                 layout: {
-                    padding: { right: 10 } // Небольшой отступ справа
+                    padding: { right: 10 }
                 },
                 scales: {
                     y: { 
                         ticks: { 
-                            autoSkip: false, // Показывать ВСЕ имена
-                            color: '#f8fafc', // Светлый цвет имён
-                            font: { size: fontSize } // Уменьшенный адаптивный шрифт
+                            autoSkip: false,
+                            color: '#f8fafc',
+                            font: { size: fontSize }
                         },
                         grid: { display: false }
                     },
@@ -575,7 +576,7 @@
                             color: '#94a3b8'
                         },
                         grid: {
-                            color: 'rgba(148, 163, 184, 0.15)', // Тонкая полупрозрачная сетка
+                            color: 'rgba(148, 163, 184, 0.15)',
                             drawBorder: false
                         }
                     }
@@ -585,7 +586,6 @@
                     tooltip: {
                         callbacks: {
                             title: function(context) {
-                                // Полное имя во всплывающей подсказке
                                 return stats[context[0].dataIndex].name;
                             },
                             label: function(context) {
@@ -603,7 +603,6 @@
         document.getElementById('customSelect').classList.toggle('open');
     }
 
-    // Закрытие по клику вне области
     document.addEventListener('click', (e) => {
         const dropdown = document.getElementById('customSelect');
         if (dropdown && !dropdown.contains(e.target)) {
@@ -626,7 +625,6 @@
             currentSelectedStudent = students[0];
         }
 
-        // Если выбранный ранее студент удалён — сбрасываем выбор
         if (currentSelectedStudent && !students.includes(currentSelectedStudent)) {
             currentSelectedStudent = students[0] || '';
         }
@@ -712,7 +710,6 @@
     }
 
     // ===== Автоматическое обновление =====
-    // 1. Проверка смены дня (каждые 30 секунд)
     function checkDateChange() {
         const todayKey = getTodayKey();
         if (todayKey !== lastTodayKey) {
@@ -720,9 +717,11 @@
             updateDashboard();
         }
     }
+    
+    // Проверка смены дня каждые 30 секунд
     setInterval(checkDateChange, 30000);
 
-    // 2. Возврат на вкладку — всегда подтягиваем свежие данные
+    // Возврат на вкладку
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
             checkDateChange();
@@ -730,14 +729,14 @@
         }
     });
 
-    // 3. Изменения в localStorage из другой вкладки (например, из index.html)
+    // Изменения в localStorage из другой вкладки
     window.addEventListener('storage', (e) => {
         if (e.key === 'group_students' || e.key === 'group_attendance' || e.key === null) {
             updateDashboard();
         }
     });
 
-    // Запуск при загрузке
+    // Запуск
     updateDashboard();
 </script>
 </body>
