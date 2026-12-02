@@ -499,13 +499,17 @@
         const labels = stats.map(s => shortenName(s.name));
         const dataPercent = stats.map(s => s.percent);
 
-        // Динамическая высота контейнера (36px на ученика + отступы)
+        // Динамическая высота контейнера (41px на ученика + отступы)
         const container = document.getElementById('rankChartContainer');
-        container.style.height = (students.length * 36 + 50) + 'px';
+        container.style.height = (students.length * 41 + 50) + 'px';
 
         if (charts.rank) charts.rank.destroy();
 
         const ctx = document.getElementById('rankChart').getContext('2d');
+
+        // Адаптивный размер шрифта для оси Y
+        const isMobile = window.innerWidth <= 600;
+        const fontSize = isMobile ? 10.5 : 11;
 
         charts.rank = new Chart(ctx, {
             type: 'bar',
@@ -515,7 +519,7 @@
                     label: 'Посещаемость (%)',
                     data: dataPercent,
                     backgroundColor: '#10b981', // Единый зелёный цвет
-                    barPercentage: 0.65,        // Воздух между полосами
+                    barPercentage: 0.6,         // Зазоры между полосами
                     categoryPercentage: 0.8,    // Отступы между категориями
                     borderRadius: { topRight: 4, bottomRight: 4 }, // Скругление правого края
                     borderSkipped: false
@@ -526,14 +530,14 @@
                 responsive: true,
                 maintainAspectRatio: false, // Важно для работы динамической высоты
                 layout: {
-                    padding: { right: 10 } // Небольшой отступ справа, чтобы шкала не прилипала к краю
+                    padding: { right: 10 } // Небольшой отступ справа
                 },
                 scales: {
                     y: { 
                         ticks: { 
                             autoSkip: false, // Показывать ВСЕ имена
                             color: '#f8fafc', // Светлый цвет имён
-                            font: { size: 13 } // Стандартный аккуратный шрифт
+                            font: { size: fontSize } // Уменьшенный адаптивный шрифт
                         },
                         grid: { display: false }
                     },
