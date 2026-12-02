@@ -23,20 +23,24 @@
         .date-title { font-size: 18px; font-weight: 700; text-align: center; }
         .day-badge { text-align: center; color: var(--accent); font-size: 14px; font-weight: 600; }
 
-        .month-report-btn {
-            display: block;
-            width: 100%;
-            margin-top: 12px;
-            background: var(--accent);
-            color: white;
-            border: none;
+        /* Обновленный блок кнопок */
+        .action-row { display: flex; gap: 8px; margin-top: 12px; }
+        .action-btn {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             padding: 10px;
             border-radius: 10px;
             font-size: 14px;
             font-weight: 600;
+            border: none;
             cursor: pointer;
+            text-decoration: none;
         }
-        .month-report-btn:active { opacity: 0.85; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-secondary { background: var(--border); color: var(--text); }
+        .btn-primary:active, .btn-secondary:active { opacity: 0.85; }
 
         .add-box { display: flex; gap: 8px; margin-bottom: 16px; }
         .add-box input { flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 12px; font-size: 15px; outline: none; }
@@ -334,7 +338,12 @@
         <button onclick="changeDate(1)">▶</button>
     </div>
     <div class="day-badge" id="dayDisplay"></div>
-    <button class="month-report-btn" onclick="openMonthlyReport()">Ведомость за месяц</button>
+    
+    <!-- ОБНОВЛЕННЫЙ БЛОК КНОПОК -->
+    <div class="action-row">
+        <button class="action-btn btn-primary" onclick="openMonthlyReport()">Ведомость за месяц</button>
+        <a href="stats.html" class="action-btn btn-secondary">📊 Графики</a>
+    </div>
 </div>
 
 <div class="add-box">
@@ -549,7 +558,6 @@
         save();
     }
 
-    // Живое обновление ведомости, если модальное окно открыто
     function refreshMonthlyReportIfOpen() {
         const modal = document.getElementById('monthlyModal');
         if (!modal || modal.style.display !== 'flex') return;
@@ -564,7 +572,6 @@
     }
 
     function render() {
-        // Сначала синхронизируем открытую ведомость со свежими данными
         refreshMonthlyReportIfOpen();
 
         const key = getDateKey(currentDate);
@@ -659,7 +666,6 @@
         });
     }
 
-    // ===== Ведомость за месяц =====
     function openMonthlyReport() {
         monthlyViewDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
         document.getElementById('monthlyModal').style.display = 'flex';
@@ -737,7 +743,6 @@
         document.getElementById('monthlyBody').innerHTML = bodyHtml;
     }
 
-    // ===== Подсказка =====
     function openHelp() {
         document.getElementById('helpModal').style.display = 'flex';
     }
@@ -746,7 +751,6 @@
         document.getElementById('helpModal').style.display = 'none';
     }
 
-    // Автоматическое переключение на новый день при смене суток
     function checkDateChange() {
         const now = new Date();
         const todayKey = getDateKey(now);
@@ -755,9 +759,8 @@
             lastTodayKey = todayKey;
             if (wasViewingToday) {
                 currentDate = new Date();
-                render(); // render() сам обновит и открытую ведомость
+                render();
             } else if (document.getElementById('monthlyModal').style.display === 'flex') {
-                // Пользователь смотрел другой день, но ведомость открыта — её всё равно надо обновить
                 renderMonthlyReport();
             }
         }
