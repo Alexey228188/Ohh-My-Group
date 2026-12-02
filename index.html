@@ -22,7 +22,22 @@
         .date-nav button { background: var(--border); color: var(--text); border: none; padding: 8px 14px; border-radius: 10px; font-size: 16px; font-weight: bold; }
         .date-title { font-size: 18px; font-weight: 700; text-align: center; }
         .day-badge { text-align: center; color: var(--accent); font-size: 14px; font-weight: 600; }
-        
+
+        .month-report-btn {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .month-report-btn:active { opacity: 0.85; }
+
         .add-box { display: flex; gap: 8px; margin-bottom: 16px; }
         .add-box input { flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 12px; font-size: 15px; outline: none; }
         .add-box button { background: var(--accent); color: white; border: none; padding: 0 18px; border-radius: 12px; font-weight: 600; font-size: 15px; }
@@ -38,7 +53,7 @@
         .act-btn:active { background: var(--border); }
         .act-btn:disabled { opacity: 0.25; }
         .del-btn { background: none; border: none; color: var(--red); font-size: 18px; padding: 4px 8px; }
-        
+
         .lessons-grid { display: flex; gap: 6px; flex-wrap: wrap; }
         .lesson-btn { flex: 1; min-width: 38px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-weight: 700; font-size: 14px; transition: 0.15s; }
         .lesson-btn.active { background: var(--green); color: #052e16; border-color: var(--green); }
@@ -48,7 +63,145 @@
         .summary-title { font-size: 16px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
         .copy-btn { background: var(--accent); color: white; border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
         .summary-text { font-size: 14px; line-height: 1.6; color: var(--muted); white-space: pre-line; }
+        .summary-divider { height: 1px; background: var(--border); margin: 12px 0; }
         .sunday-msg { text-align: center; padding: 30px; color: var(--muted); font-size: 16px; }
+
+        /* ===== Модальное окно «Ведомость за месяц» ===== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+        }
+        .modal-content {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 1400px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .month-nav-btn {
+            background: var(--border);
+            color: var(--text);
+            border: none;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        .month-nav-btn:active { opacity: 0.8; }
+        .month-title {
+            font-size: 16px;
+            font-weight: 700;
+            text-align: center;
+            flex: 1;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--red);
+            font-size: 22px;
+            padding: 4px 10px;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .table-wrapper {
+            flex: 1;
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .monthly-table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: max-content;
+            min-width: 100%;
+            font-size: 12px;
+            color: var(--text);
+        }
+        .monthly-table th,
+        .monthly-table td {
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            padding: 6px 4px;
+            text-align: center;
+            background: var(--card);
+            height: 34px;
+        }
+        .monthly-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #26334d;
+            font-weight: 700;
+            white-space: nowrap;
+            color: var(--text);
+        }
+        .monthly-table .col-num {
+            position: sticky;
+            left: 0;
+            width: 36px;
+            min-width: 36px;
+            max-width: 36px;
+            color: var(--muted);
+            font-weight: 600;
+            z-index: 1;
+        }
+        .monthly-table .col-name {
+            position: sticky;
+            left: 36px;
+            width: 170px;
+            min-width: 170px;
+            max-width: 170px;
+            text-align: left;
+            padding-left: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            z-index: 1;
+        }
+        .monthly-table thead th.col-num,
+        .monthly-table thead th.col-name {
+            z-index: 3;
+        }
+        .monthly-table .col-day {
+            width: 32px;
+            min-width: 32px;
+            max-width: 32px;
+        }
+        .monthly-table .col-total {
+            width: 52px;
+            min-width: 52px;
+            max-width: 52px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        .monthly-table .strike {
+            background-image: linear-gradient(to top right,
+                transparent calc(50% - 0.5px),
+                rgba(148, 163, 184, 0.55) calc(50% - 0.5px),
+                rgba(148, 163, 184, 0.55) calc(50% + 0.5px),
+                transparent calc(50% + 0.5px));
+            color: var(--muted);
+            opacity: 0.55;
+        }
     </style>
 </head>
 <body>
@@ -60,6 +213,7 @@
         <button onclick="changeDate(1)">▶</button>
     </div>
     <div class="day-badge" id="dayDisplay"></div>
+    <button class="month-report-btn" onclick="openMonthlyReport()">Ведомость за месяц</button>
 </div>
 
 <div class="add-box">
@@ -75,6 +229,28 @@
         <button class="copy-btn" onclick="copyReport()">Копировать</button>
     </div>
     <div class="summary-text" id="summaryText"></div>
+    <div class="summary-divider"></div>
+    <div class="summary-text" id="lessonStatsText"></div>
+</div>
+
+<!-- Модальное окно: ведомость за месяц -->
+<div id="monthlyModal" class="modal-overlay" onclick="if(event.target===this)closeMonthlyReport()">
+    <div class="modal-content">
+        <div class="modal-header">
+            <button class="month-nav-btn" onclick="changeMonth(-1)">◀</button>
+            <div class="month-title" id="monthTitle"></div>
+            <button class="month-nav-btn" onclick="changeMonth(1)">▶</button>
+            <button class="modal-close" onclick="closeMonthlyReport()">✕</button>
+        </div>
+        <div class="table-wrapper">
+            <table class="monthly-table">
+                <thead>
+                    <tr id="monthlyHeader"></tr>
+                </thead>
+                <tbody id="monthlyBody"></tbody>
+            </table>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -82,7 +258,10 @@
     let students = JSON.parse(localStorage.getItem('group_students')) || ['Иванов Алексей', 'Петров Даня', 'Сидоров Игорь'];
     let attendance = JSON.parse(localStorage.getItem('group_attendance')) || {};
 
+    let monthlyViewDate = new Date();
+
     const daysOfWeek = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+    const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
     function getDateKey(date) {
         const y = date.getFullYear();
@@ -97,6 +276,16 @@
         if (dayIndex === 0) return [];
         if (dayIndex === 1) return ['Р/В', '1', '2', '3', '4', '5', '6'];
         return ['1', '2', '3', '4', '5', '6'];
+    }
+
+    function lessonLabel(l) {
+        if (l === 'Р/В') return 'Р/В';
+        const n = parseInt(l, 10);
+        let suffix;
+        if (n === 1) suffix = 'урок';
+        else if (n >= 2 && n <= 4) suffix = 'урока';
+        else suffix = 'уроков';
+        return `${n} ${suffix}`;
     }
 
     function escapeHtml(str) {
@@ -145,7 +334,6 @@
             alert('Такое имя уже есть в списке');
             return;
         }
-        // Переносим все отметки со старого имени на новое во всех днях
         Object.keys(attendance).forEach(dateKey => {
             const day = attendance[dateKey];
             if (day && Object.prototype.hasOwnProperty.call(day, oldName)) {
@@ -170,7 +358,6 @@
         const key = getDateKey(currentDate);
         const todayKey = getDateKey(new Date());
 
-        // Редактирование прошедшего дня — только после подтверждения
         if (key < todayKey) {
             const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
             if (!confirm('Изменить посещаемость за прошедший день (' + dateStr + ')?')) return;
@@ -215,7 +402,7 @@
             const studentLessons = (attendance[key] && attendance[key][student]) || [];
             const attendedCount = studentLessons.length;
             const missedCount = totalLessons - attendedCount;
-            
+
             const badgeClass = missedCount === 0 ? 'missed-badge zero' : 'missed-badge';
             const badgeText = missedCount === 0 ? 'Без пропусков' : `Пропущено: ${missedCount}`;
 
@@ -244,10 +431,10 @@
             `;
         });
 
-        updateSummary(key, totalLessons);
+        updateSummary(key, totalLessons, lessons);
     }
 
-    function updateSummary(key, totalLessons) {
+    function updateSummary(key, totalLessons, lessons) {
         const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
         let report = `Посещаемость за ${dateStr} (${daysOfWeek[currentDate.getDay()]}):\nВсего пар: ${totalLessons}\n\n`;
 
@@ -258,15 +445,109 @@
         });
 
         document.getElementById('summaryText').innerText = report;
+
+        // Сводка по каждому уроку
+        let statsText = 'Посещаемость по урокам:\n';
+        lessons.forEach(l => {
+            let count = 0;
+            students.forEach(student => {
+                const studentLessons = (attendance[key] && attendance[key][student]) || [];
+                if (studentLessons.includes(l)) count++;
+            });
+            statsText += `• ${lessonLabel(l)}: ${count} из ${students.length} чел.\n`;
+        });
+        document.getElementById('lessonStatsText').innerText = statsText.trim();
     }
 
     function copyReport() {
-        const text = document.getElementById('summaryText').innerText;
+        const mainText = document.getElementById('summaryText').innerText;
+        const statsText = document.getElementById('lessonStatsText').innerText;
+        const text = mainText + '\n\n' + statsText;
         navigator.clipboard.writeText(text).then(() => {
             const btn = document.querySelector('.copy-btn');
             btn.innerText = 'Скопировано!';
             setTimeout(() => btn.innerText = 'Копировать', 1500);
         });
+    }
+
+    // ===== Ведомость за месяц =====
+    function openMonthlyReport() {
+        monthlyViewDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+        document.getElementById('monthlyModal').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+        renderMonthlyReport();
+    }
+
+    function closeMonthlyReport() {
+        document.getElementById('monthlyModal').style.display = 'none';
+        document.body.style.overflow = '';
+    }
+
+    function changeMonth(offset) {
+        monthlyViewDate.setMonth(monthlyViewDate.getMonth() + offset);
+        renderMonthlyReport();
+    }
+
+    function renderMonthlyReport() {
+        const year = monthlyViewDate.getFullYear();
+        const month = monthlyViewDate.getMonth();
+        document.getElementById('monthTitle').innerText = `${monthNames[month]} ${year}`;
+
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        // Шапка таблицы
+        let headerHtml = '<th class="col-num">#</th><th class="col-name">ФИО уч-ся</th>';
+        for (let d = 1; d <= 31; d++) {
+            headerHtml += `<th class="col-day">${d}</th>`;
+        }
+        headerHtml += '<th class="col-total">Итого</th>';
+        document.getElementById('monthlyHeader').innerHTML = headerHtml;
+
+        // Тело таблицы
+        let bodyHtml = '';
+        students.forEach((student, idx) => {
+            let totalMissed = 0;
+            let rowHtml = `<td class="col-num">${idx + 1}</td>`;
+            rowHtml += `<td class="col-name" title="${escapeHtml(student)}">${escapeHtml(student)}</td>`;
+
+            for (let d = 1; d <= 31; d++) {
+                let cellClass = 'col-day';
+                let cellContent = '';
+
+                if (d > daysInMonth) {
+                    // Столбец за пределами месяца (например, 31 в ноябре)
+                    cellClass += ' strike';
+                } else {
+                    const cellDate = new Date(year, month, d);
+                    const isSunday = cellDate.getDay() === 0;
+                    const isFuture = cellDate > today;
+
+                    if (isSunday) {
+                        cellClass += ' strike';
+                    } else if (!isFuture) {
+                        const key = getDateKey(cellDate);
+                        const dayLessons = getLessonsForDay(cellDate.getDay());
+                        if (dayLessons.length > 0 && attendance[key]) {
+                            const studentLessons = attendance[key][student] || [];
+                            const missed = dayLessons.length - studentLessons.length;
+                            if (missed > 0) {
+                                cellContent = missed;
+                                totalMissed += missed;
+                            }
+                        }
+                    }
+                }
+
+                rowHtml += `<td class="${cellClass}">${cellContent}</td>`;
+            }
+
+            rowHtml += `<td class="col-total">${totalMissed}</td>`;
+            bodyHtml += `<tr>${rowHtml}</tr>`;
+        });
+
+        document.getElementById('monthlyBody').innerHTML = bodyHtml;
     }
 
     // Автоматическое переключение на новый день при смене суток
@@ -279,6 +560,9 @@
             if (wasViewingToday) {
                 currentDate = new Date();
                 render();
+            }
+            if (document.getElementById('monthlyModal').style.display === 'flex') {
+                renderMonthlyReport();
             }
         }
     }
