@@ -217,6 +217,20 @@
         
         /* Утилиты для SVG */
         svg { flex-shrink: 0; }
+
+        /* Адаптация под мобильные экраны (для рейтинга) */
+        @media (max-width: 600px) {
+            .rating-card {
+                padding-left: 4px;
+                padding-right: 4px;
+            }
+            .rating-card .card-title {
+                padding: 0 12px;
+            }
+            .dashboard {
+                gap: 12px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -250,9 +264,8 @@
         </div>
 
         <!-- Рейтинг студентов -->
-        <div class="card">
+        <div class="card rating-card">
             <div class="card-title">Рейтинг студентов</div>
-            <!-- Контейнер для графика (высота задается в JS) -->
             <div class="chart-container" id="rankChartContainer">
                 <canvas id="rankChart"></canvas>
             </div>
@@ -326,6 +339,16 @@
         if (dayIndex === 0) return [];
         if (dayIndex === 1) return ['Р/В', '1', '2', '3', '4', '5', '6'];
         return ['1', '2', '3', '4', '5', '6'];
+    }
+
+    // Сокращение имени до формата "Фамилия И."
+    function shortenName(name) {
+        if (!name) return '';
+        const parts = name.trim().split(/\s+/);
+        if (parts.length > 1) {
+            return parts[0] + ' ' + parts[1][0] + '.';
+        }
+        return parts[0];
     }
 
     function setPeriod(period) {
@@ -463,6 +486,9 @@
 
             return {
                 name: st,
+                attended: attended,
+                total: total,
+                missed: total - attended,
                 percent: total > 0 ? Math.round((attended / total) * 100) : 0
             };
         });
@@ -470,16 +496,36 @@
         // Сортируем по убыванию процента
         stats.sort((a, b) => b.percent - a.percent);
 
-        const labels = stats.map(s => s.name);
+        const labels = stats.map(s => shortenName(s.name));
         const dataPercent = stats.map(s => s.percent);
 
-        // Динамическая высота контейнера
+        // Динамическая высота контейнера (42px на ученика + отступы)
         const container = document.getElementById('rankChartContainer');
-        container.style.height = (students.length * 28 + 60) + 'px';
+        container.style.height = (students.length * 42 + 60) + 'px';
 
         if (charts.rank) charts.rank.destroy();
 
         const ctx = document.getElementById('rankChart').getContext('2d');
+
+        // Кастомный плагин для отрисовки процентов справа от полос
+        const valueLabelPlugin = {
+            id: 'valueLabel',
+            afterDatasetsDraw(chart) {
+                const { ctx, data } = chart;
+                ctx.save();
+                chart.getDatasetMeta(0).data.forEach((bar, index) => {
+                    const value = data.datasets[0].data[index];
+                    ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.textAlign = 'left';
+                    // Отрисовка текста справа от конца полосы с отступом 8px
+                    ctx.fillText(value + '%', bar.x + 8, bar.y);
+                });
+                ctx.restore();
+            }
+        };
+
         charts.rank = new Chart(ctx, {
             type: 'bar',
             data: {
@@ -487,8 +533,9 @@
                 datasets: [{
                     label: 'Посещаемость (%)',
                     data: dataPercent,
-                    backgroundColor: '#10b981',
-                    borderRadius: { topRight: 4, bottomRight: 4 },
+                    backgroundColor: '#10b981', // Единый зелёный цвет
+                    barThickness: 24, // Толстые наглядные полосы
+                    borderRadius: { topRight: 4, bottomRight: 4 }, // Скругление правого края
                     borderSkipped: false
                 }]
             },
@@ -496,22 +543,49 @@
                 indexAxis: 'y',
                 responsive: true,
                 maintainAspectRatio: false,
+                layout: {
+                    padding: { right: 45 } // Место для отрисовки процентов
+                },
                 scales: {
                     y: { 
                         ticks: { 
-                            autoSkip: false,
-                            color: '#94a3b8',
-                            font: { size: 12 }
-                        } 
+                            autoSkip: false, // Показывать ВСЕ имена
+                            color: '#f8fafc', // Светлый цвет имён
+                            font: { size: 13 } // Крупный шрифт
+                        },
+                        grid: { display: false }
                     },
                     x: { 
                         beginAtZero: true, 
-                        max: 100, 
-                        ticks: { callback: value => value + '%' } 
+                        max: 100,
+                        ticks: { 
+                            stepSize: 25,
+                            callback: value => value + '%',
+                            color: '#94a3b8'
+                        },
+                        grid: {
+                            color: 'rgba(148, 163, 184, 0.15)', // Тонкая полупрозрачная сетка
+                            drawBorder: false
+                        }
                     }
                 },
-                plugins: { legend: { display: false } }
-            }
+                plugins: { 
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            title: function(context) {
+                                // Полное имя во всплывающей подсказке
+                                return stats[context[0].dataIndex].name;
+                            },
+                            label: function(context) {
+                                const s = stats[context.dataIndex];
+                                return `Посещено: ${s.attended} | Пропущено: ${s.missed} (${s.percent}%)`;
+                            }
+                        }
+                    }
+                }
+            },
+            plugins: [valueLabelPlugin]
         });
     }
 
