@@ -325,6 +325,13 @@
     Chart.defaults.borderColor = '#334155';
     Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
+    // ===== Работа с датами =====
+    function getTodayKey() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+    let lastTodayKey = getTodayKey();
+
     function loadData() {
         try {
             students = JSON.parse(localStorage.getItem('group_students')) || [];
@@ -349,6 +356,17 @@
             return parts[0] + ' ' + parts[1][0] + '.';
         }
         return parts[0];
+    }
+
+    // Проверка: есть ли в этот день хотя бы одна отметка присутствия у кого-либо из текущих студентов
+    function hasAnyAttendance(key) {
+        const dayData = attendance[key];
+        if (!dayData || typeof dayData !== 'object') return false;
+        for (let i = 0; i < students.length; i++) {
+            const arr = dayData[students[i]];
+            if (Array.isArray(arr) && arr.length > 0) return true;
+        }
+        return false;
     }
 
     function setPeriod(period) {
@@ -377,6 +395,7 @@
         const dates = [];
         for (let key in attendance) {
             const parts = key.split('-');
+            if (parts.length !== 3) continue;
             const d = new Date(parts[0], parts[1] - 1, parts[2]);
             d.setHours(0, 0, 0, 0);
 
@@ -385,6 +404,9 @@
             if (currentPeriod === 'current' || currentPeriod === 'past') {
                 if (d.getMonth() !== targetMonth || d.getFullYear() !== targetYear) continue;
             }
+
+            // КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: день учитывается, только если есть хотя бы одна отметка
+            if (!hasAnyAttendance(key)) continue;
 
             dates.push({ date: d, key: key });
         }
@@ -398,6 +420,7 @@
 
         if (students.length === 0 || Object.keys(attendance).length === 0) {
             document.getElementById('emptyState').style.display = 'block';
+            document.getElementById('emptyState').innerHTML = 'Данных пока недостаточно для графиков.<br>Добавьте студентов и отметьте посещаемость в журнале.';
             document.getElementById('dashboard').style.display = 'none';
             document.getElementById('filters').style.display = 'none';
             return;
@@ -409,11 +432,13 @@
             document.getElementById('emptyState').style.display = 'block';
             document.getElementById('emptyState').innerHTML = 'За выбранный период данных нет.';
             document.getElementById('dashboard').style.display = 'none';
+            document.getElementById('filters').style.display = 'flex';
             return;
         }
 
         document.getElementById('emptyState').style.display = 'none';
         document.getElementById('dashboard').style.display = 'grid';
+        document.getElementById('filters').style.display = 'flex';
 
         renderGroupChart(filteredDates);
         renderRankChart(filteredDates);
@@ -601,6 +626,11 @@
             currentSelectedStudent = students[0];
         }
 
+        // Если выбранный ранее студент удалён — сбрасываем выбор
+        if (currentSelectedStudent && !students.includes(currentSelectedStudent)) {
+            currentSelectedStudent = students[0] || '';
+        }
+
         students.forEach(st => {
             const div = document.createElement('div');
             div.className = 'custom-option' + (st === currentSelectedStudent ? ' active' : '');
@@ -681,6 +711,33 @@
         });
     }
 
+    // ===== Автоматическое обновление =====
+    // 1. Проверка смены дня (каждые 30 секунд)
+    function checkDateChange() {
+        const todayKey = getTodayKey();
+        if (todayKey !== lastTodayKey) {
+            lastTodayKey = todayKey;
+            updateDashboard();
+        }
+    }
+    setInterval(checkDateChange, 30000);
+
+    // 2. Возврат на вкладку — всегда подтягиваем свежие данные
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            checkDateChange();
+            updateDashboard();
+        }
+    });
+
+    // 3. Изменения в localStorage из другой вкладки (например, из index.html)
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'group_students' || e.key === 'group_attendance' || e.key === null) {
+            updateDashboard();
+        }
+    });
+
+    // Запуск при загрузке
     updateDashboard();
 </script>
 </body>
