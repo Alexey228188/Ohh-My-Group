@@ -20,7 +20,6 @@
         .header { background: var(--card); padding: 16px; border-radius: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
         .date-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         
-        /* Стили для кнопок навигации по датам */
         .date-nav button { 
             background: var(--border); 
             color: var(--text); 
@@ -36,7 +35,6 @@
         .date-title { font-size: 18px; font-weight: 700; text-align: center; }
         .day-badge { text-align: center; color: var(--accent); font-size: 14px; font-weight: 600; }
 
-        /* Кнопки действий */
         .action-row { display: flex; gap: 8px; margin-top: 12px; }
         .action-btn {
             flex: 1;
@@ -106,6 +104,31 @@
             font-size: 16px; 
         }
 
+        /* Кнопка переноса данных */
+        .transfer-section {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        .transfer-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: transparent;
+            color: var(--muted);
+            border: 1px solid var(--border);
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .transfer-btn:hover {
+            background: var(--card);
+            color: var(--text);
+        }
+
         /* ===== Модальное окно «Ведомость за месяц» ===== */
         .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); z-index: 1000; justify-content: center; align-items: center; padding: 12px; }
         .modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 1400px; height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
@@ -151,6 +174,44 @@
         .help-ok-btn { background: var(--accent); color: white; border: none; padding: 8px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
         .help-ok-btn:active { opacity: 0.85; }
         
+        /* ===== Модальное окно переноса данных ===== */
+        .transfer-modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 500px; display: flex; flex-direction: column; overflow: hidden; }
+        .transfer-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+        .transfer-group { display: flex; flex-direction: column; gap: 8px; }
+        .transfer-group-title { font-size: 15px; font-weight: 700; color: var(--text); }
+        .transfer-desc { font-size: 13px; color: var(--muted); line-height: 1.4; margin: 0; }
+        .transfer-textarea { 
+            width: 100%; 
+            height: 90px; 
+            background: var(--bg); 
+            border: 1px solid var(--border); 
+            color: var(--text); 
+            padding: 10px; 
+            border-radius: 8px; 
+            font-size: 13px; 
+            resize: none; 
+            outline: none;
+            font-family: monospace;
+        }
+        .transfer-textarea:focus { border-color: var(--accent); }
+        .transfer-action-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            transition: opacity 0.2s;
+        }
+        .transfer-action-btn:active { opacity: 0.85; }
+        .transfer-divider { height: 1px; background: var(--border); margin: 4px 0; }
+        
         svg { flex-shrink: 0; }
     </style>
 </head>
@@ -195,6 +256,14 @@
     <div class="summary-text" id="summaryText"></div>
     <div class="summary-divider"></div>
     <div class="summary-text" id="lessonStatsText"></div>
+</div>
+
+<!-- Кнопка переноса данных -->
+<div class="transfer-section">
+    <button class="transfer-btn" onclick="openTransferModal()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4"/></svg>
+        Перенос данных
+    </button>
 </div>
 
 <!-- Модальное окно: ведомость за месяц -->
@@ -273,6 +342,42 @@
         </div>
         <div class="help-footer">
             <button class="help-ok-btn" onclick="closeHelp()">Понятно</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно: перенос данных -->
+<div id="transferModal" class="modal-overlay" onclick="if(event.target===this)closeTransferModal()">
+    <div class="transfer-modal-content">
+        <div class="modal-header">
+            <div class="month-title" style="text-align: left; padding-left: 4px;">Перенос данных</div>
+            <button class="modal-close" onclick="closeTransferModal()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="transfer-body">
+            
+            <div class="transfer-group">
+                <div class="transfer-group-title">Экспорт (отдать базу)</div>
+                <p class="transfer-desc">Скопируйте код и перешлите его на другое устройство (в мессенджере или почте).</p>
+                <button class="transfer-action-btn" onclick="exportData()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    Скопировать код базы
+                </button>
+            </div>
+
+            <div class="transfer-divider"></div>
+
+            <div class="transfer-group">
+                <div class="transfer-group-title">Импорт (загрузить базу)</div>
+                <p class="transfer-desc">Вставьте полученный код ниже. Внимание: текущие данные будут заменены!</p>
+                <textarea id="importTextarea" class="transfer-textarea" placeholder="Вставьте сюда скопированный код..."></textarea>
+                <button class="transfer-action-btn" onclick="importData()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    Загрузить данные
+                </button>
+            </div>
+
         </div>
     </div>
 </div>
@@ -603,6 +708,82 @@
 
     function closeHelp() {
         document.getElementById('helpModal').style.display = 'none';
+    }
+
+    // ===== Перенос данных =====
+    function openTransferModal() {
+        document.getElementById('importTextarea').value = '';
+        document.getElementById('transferModal').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeTransferModal() {
+        document.getElementById('transferModal').style.display = 'none';
+        document.body.style.overflow = '';
+    }
+
+    function exportData() {
+        try {
+            const data = { students, attendance };
+            const jsonStr = JSON.stringify(data);
+            // Кодируем в Base64 с поддержкой кириллицы
+            const base64Str = btoa(encodeURIComponent(jsonStr));
+            
+            navigator.clipboard.writeText(base64Str).then(() => {
+                const btn = document.querySelector('.transfer-action-btn');
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Код скопирован!';
+                btn.style.backgroundColor = 'var(--green)';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.style.backgroundColor = '';
+                }, 2000);
+            }).catch(() => {
+                alert('Не удалось скопировать. Выделите код вручную (не реализовано).');
+            });
+        } catch (e) {
+            alert('Ошибка при создании кода.');
+        }
+    }
+
+    function importData() {
+        const input = document.getElementById('importTextarea').value.trim();
+        
+        if (!input) {
+            alert('Вы не вставили код базы.');
+            return;
+        }
+
+        if (!confirm('Заменить текущий журнал данными из кода? Текущие записи на этом устройстве будут перезаписаны.')) {
+            return;
+        }
+
+        try {
+            // Декодируем Base64 и восстанавливаем JSON
+            const jsonStr = decodeURIComponent(atob(input));
+            const data = JSON.parse(jsonStr);
+
+            // Валидация структуры
+            if (!data || !Array.isArray(data.students) || typeof data.attendance !== 'object' || data.attendance === null) {
+                throw new Error('Неверная структура данных');
+            }
+
+            // Применяем
+            students = data.students;
+            attendance = data.attendance;
+
+            // Сохраняем и обновляем
+            localStorage.setItem('group_students', JSON.stringify(students));
+            localStorage.setItem('group_attendance', JSON.stringify(attendance));
+            
+            closeTransferModal();
+            render();
+            
+            alert('Данные успешно загружены!');
+
+        } catch (e) {
+            alert('Неверный код базы, проверьте, что скопировали его полностью.');
+        }
     }
 
     function checkDateChange() {
