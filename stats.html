@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Аналитика посещаемости</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #3b82f6;
+            --green: #10b981;
+            --red: #ef4444;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; padding-bottom: 40px; }
+        
+        /* Шапка */
+        .header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+        .back-btn {
+            background: var(--card);
+            color: var(--text);
+            text-decoration: none;
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+        }
+        .back-btn:active { opacity: 0.8; }
+        .page-title { font-size: 20px; font-weight: 700; margin: 0; }
+
+        /* Фильтры */
+        .filters {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            background: var(--card);
+            padding: 6px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        .filter-btn {
+            flex: 1;
+            background: transparent;
+            color: var(--muted);
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .filter-btn.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        /* Сетка графиков */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        @media (min-width: 768px) {
+            .dashboard { grid-template-columns: 1fr 1fr; }
+            .card-full { grid-column: 1 / -1; }
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+        }
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: var(--text);
+        }
+        .chart-container {
+            position: relative;
+            flex: 1;
+            min-height: 250px;
+            width: 100%;
+        }
+
+        /* Специфичные элементы */
+        .select-wrapper { margin-bottom: 16px; }
+        select {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 15px;
+            outline: none;
+            appearance: none;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .stat-box {
+            background: var(--bg);
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+        .stat-val { font-size: 20px; font-weight: 700; color: var(--accent); }
+        .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+        /* Заглушка */
+        .empty-state {
+            display: none;
+            text-align: center;
+            padding: 40px 20px;
+            background: var(--card);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <a href="index.html" class="back-btn">◀ Назад в журнал</a>
+        <h1 class="page-title">Аналитика</h1>
+    </div>
+
+    <div class="filters" id="filters">
+        <button class="filter-btn active" data-period="current" onclick="setPeriod('current')">Текущий месяц</button>
+        <button class="filter-btn" data-period="past" onclick="setPeriod('past')">Прошлый месяц</button>
+        <button class="filter-btn" data-period="all" onclick="setPeriod('all')">Всё время</button>
+    </div>
+
+    <div id="emptyState" class="empty-state">
+        Данных пока недостаточно для графиков.<br>Добавьте студентов и отметьте посещаемость в журнале.
+    </div>
+
+    <div class="dashboard" id="dashboard" style="display: none;">
+        <!-- График посещаемости по дням -->
+        <div class="card card-full">
+            <div class="card-title">Посещаемость группы по дням</div>
+            <div class="chart-container">
+                <canvas id="groupChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Рейтинг студентов -->
+        <div class="card">
+            <div class="card-title">Рейтинг студентов</div>
+            <div class="chart-container">
+                <canvas id="rankChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Индивидуальная статистика -->
+        <div class="card">
+            <div class="card-title">Статистика студента</div>
+            <div class="select-wrapper">
+                <select id="studentSelect" onchange="renderIndividualStats()"></select>
+            </div>
+            <div class="stat-grid">
+                <div class="stat-box">
+                    <div class="stat-val" id="indAttended">0</div>
+                    <div class="stat-label">Посещено</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-val" id="indMissed" style="color: var(--red);">0</div>
+                    <div class="stat-label">Пропущено</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-val" id="indPercent" style="color: var(--green);">0%</div>
+                    <div class="stat-label">Успеваемость</div>
+                </div>
+            </div>
+            <div class="chart-container" style="min-height: 200px;">
+                <canvas id="indChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // ===== Базовая инициализация данных =====
+    let students = [];
+    let attendance = {};
+    let currentPeriod = 'current'; // 'current' | 'past' | 'all'
+
+    let charts = {
+        group: null,
+        rank: null,
+        ind: null
+    };
+
+    // Настройки цвета Chart.js для тёмной темы
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.borderColor = '#334155';
+    Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+    function loadData() {
+        try {
+            students = JSON.parse(localStorage.getItem('group_students')) || [];
+            attendance = JSON.parse(localStorage.getItem('group_attendance')) || {};
+        } catch (e) {
+            students = [];
+            attendance = {};
+        }
+    }
+
+    function getLessonsForDay(dayIndex) {
+        if (dayIndex === 0) return []; // Воскресенье - выходной
+        if (dayIndex === 1) return ['Р/В', '1', '2', '3', '4', '5', '6'];
+        return ['1', '2', '3', '4', '5', '6'];
+    }
+
+    function getDateKey(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    // ===== Фильтрация =====
+    function setPeriod(period) {
+        currentPeriod = period;
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.period === period);
+        });
+        updateDashboard();
+    }
+
+    function getFilteredDates() {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        let targetMonth = today.getMonth();
+        let targetYear = today.getFullYear();
+
+        if (currentPeriod === 'past') {
+            targetMonth -= 1;
+            if (targetMonth < 0) {
+                targetMonth = 11;
+                targetYear -= 1;
+            }
+        }
+
+        // Собираем все даты из attendance, которые подходят под условия
+        const dates = [];
+        for (let key in attendance) {
+            const parts = key.split('-');
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            d.setHours(0, 0, 0, 0);
+
+            // Будущие даты и воскресенья отбрасываем сразу
+            if (d > today || d.getDay() === 0) continue;
+
+            if (currentPeriod === 'current') {
+                if (d.getMonth() !== targetMonth || d.getFullYear() !== targetYear) continue;
+            } else if (currentPeriod === 'past') {
+                if (d.getMonth() !== targetMonth || d.getFullYear() !== targetYear) continue;
+            }
+            // Если 'all' - добавляем все
+
+            dates.push({ date: d, key: key });
+        }
+
+        // Сортируем по хронологии
+        dates.sort((a, b) => a.date - b.date);
+        return dates;
+    }
+
+    // ===== Главная функция обновления =====
+    function updateDashboard() {
+        loadData();
+
+        if (students.length === 0 || Object.keys(attendance).length === 0) {
+            document.getElementById('emptyState').style.display = 'block';
+            document.getElementById('dashboard').style.display = 'none';
+            document.getElementById('filters').style.display = 'none';
+            return;
+        }
+
+        const filteredDates = getFilteredDates();
+        
+        // Если за выбранный период нет вообще никаких записей
+        if (filteredDates.length === 0) {
+            document.getElementById('emptyState').style.display = 'block';
+            document.getElementById('emptyState').innerHTML = 'За выбранный период данных нет.';
+            document.getElementById('dashboard').style.display = 'none';
+            return;
+        }
+
+        document.getElementById('emptyState').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'grid';
+
+        renderGroupChart(filteredDates);
+        renderRankChart(filteredDates);
+        populateStudentSelect();
+        renderIndividualStats();
+    }
+
+    // ===== 1. График группы =====
+    function renderGroupChart(filteredDates) {
+        const labels = [];
+        const dataPercent = [];
+
+        filteredDates.forEach(item => {
+            const totalLessons = getLessonsForDay(item.date.getDay()).length;
+            if (totalLessons === 0) return;
+
+            let totalAttended = 0;
+            students.forEach(st => {
+                const stLessons = attendance[item.key]?.[st] || [];
+                totalAttended += stLessons.length;
+            });
+
+            const maxPossible = totalLessons * students.length;
+            const percent = maxPossible > 0 ? Math.round((totalAttended / maxPossible) * 100) : 0;
+
+            const dateStr = item.date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+            labels.push(dateStr);
+            dataPercent.push(percent);
+        });
+
+        if (charts.group) charts.group.destroy();
+
+        const ctx = document.getElementById('groupChart').getContext('2d');
+        charts.group = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Посещаемость (%)',
+                    data: dataPercent,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#3b82f6',
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 100, ticks: { callback: value => value + '%' } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    // ===== 2. Рейтинг студентов =====
+    function renderRankChart(filteredDates) {
+        const stats = students.map(st => {
+            let attended = 0;
+            let total = 0;
+
+            filteredDates.forEach(item => {
+                const lessons = getLessonsForDay(item.date.getDay());
+                if (lessons.length === 0) return;
+                total += lessons.length;
+                const stLessons = attendance[item.key]?.[st] || [];
+                attended += stLessons.length;
+            });
+
+            return {
+                name: st,
+                attended: attended,
+                total: total,
+                percent: total > 0 ? Math.round((attended / total) * 100) : 0
+            };
+        });
+
+        // Сортируем по убыванию процента
+        stats.sort((a, b) => b.percent - a.percent);
+
+        const labels = stats.map(s => s.name);
+        const dataPercent = stats.map(s => s.percent);
+
+        if (charts.rank) charts.rank.destroy();
+
+        const ctx = document.getElementById('rankChart').getContext('2d');
+        charts.rank = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Посещаемость (%)',
+                    data: dataPercent,
+                    backgroundColor: '#10b981',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { beginAtZero: true, max: 100, ticks: { callback: value => value + '%' } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    // ===== 3. Индивидуальная статистика =====
+    function populateStudentSelect() {
+        const select = document.getElementById('studentSelect');
+        const currentVal = select.value;
+        
+        select.innerHTML = '';
+        students.forEach(st => {
+            const opt = document.createElement('option');
+            opt.value = st;
+            opt.innerText = st;
+            select.appendChild(opt);
+        });
+
+        // Восстанавливаем выбор или ставим первого
+        if (students.includes(currentVal)) {
+            select.value = currentVal;
+        }
+    }
+
+    function renderIndividualStats() {
+        const student = document.getElementById('studentSelect').value;
+        if (!student) return;
+
+        const filteredDates = getFilteredDates();
+        
+        let totalAttended = 0;
+        let totalLessons = 0;
+        
+        // Статистика по дням недели для пропусков (0 - Вс, 1 - Пн, ..., 6 - Сб)
+        const missedByDay = [0, 0, 0, 0, 0, 0, 0]; 
+
+        filteredDates.forEach(item => {
+            const lessons = getLessonsForDay(item.date.getDay());
+            if (lessons.length === 0) return;
+
+            totalLessons += lessons.length;
+            const stLessons = attendance[item.key]?.[student] || [];
+            totalAttended += stLessons.length;
+
+            const missedToday = lessons.length - stLessons.length;
+            if (missedToday > 0) {
+                missedByDay[item.date.getDay()] += missedToday;
+            }
+        });
+
+        const totalMissed = totalLessons - totalAttended;
+        const percent = totalLessons > 0 ? Math.round((totalAttended / totalLessons) * 100) : 0;
+
+        // Обновляем карточки
+        document.getElementById('indAttended').innerText = totalAttended;
+        document.getElementById('indMissed').innerText = totalMissed;
+        document.getElementById('indPercent').innerText = percent + '%';
+        
+        document.getElementById('indPercent').style.color = percent >= 80 ? '#10b981' : (percent >= 50 ? '#f59e0b' : '#ef4444');
+
+        // График по дням недели
+        if (charts.ind) charts.ind.destroy();
+
+        const ctx = document.getElementById('indChart').getContext('2d');
+        charts.ind = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'],
+                datasets: [{
+                    label: 'Пропущено уроков',
+                    data: [
+                        missedByDay[1], missedByDay[2], missedByDay[3], 
+                        missedByDay[4], missedByDay[5], missedByDay[6]
+                    ],
+                    backgroundColor: '#ef4444',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    // Запуск при загрузке
+    updateDashboard();
+</script>
+</body>
+</html>
