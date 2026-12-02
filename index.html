@@ -549,7 +549,24 @@
         save();
     }
 
+    // Живое обновление ведомости, если модальное окно открыто
+    function refreshMonthlyReportIfOpen() {
+        const modal = document.getElementById('monthlyModal');
+        if (!modal || modal.style.display !== 'flex') return;
+        const wrapper = modal.querySelector('.table-wrapper');
+        const scrollTop = wrapper ? wrapper.scrollTop : 0;
+        const scrollLeft = wrapper ? wrapper.scrollLeft : 0;
+        renderMonthlyReport();
+        if (wrapper) {
+            wrapper.scrollTop = scrollTop;
+            wrapper.scrollLeft = scrollLeft;
+        }
+    }
+
     function render() {
+        // Сначала синхронизируем открытую ведомость со свежими данными
+        refreshMonthlyReportIfOpen();
+
         const key = getDateKey(currentDate);
         const dayIndex = currentDate.getDay();
         const lessons = getLessonsForDay(dayIndex);
@@ -651,7 +668,6 @@
     }
 
     function closeMonthlyReport() {
-        // если открыта подсказка — закрываем её вместе с ведомостью
         closeHelp();
         document.getElementById('monthlyModal').style.display = 'none';
         document.body.style.overflow = '';
@@ -739,9 +755,9 @@
             lastTodayKey = todayKey;
             if (wasViewingToday) {
                 currentDate = new Date();
-                render();
-            }
-            if (document.getElementById('monthlyModal').style.display === 'flex') {
+                render(); // render() сам обновит и открытую ведомость
+            } else if (document.getElementById('monthlyModal').style.display === 'flex') {
+                // Пользователь смотрел другой день, но ведомость открыта — её всё равно надо обновить
                 renderMonthlyReport();
             }
         }
