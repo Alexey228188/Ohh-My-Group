@@ -19,9 +19,16 @@
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; padding-bottom: 40px; }
         
-        /* Шапка */
-        .header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+        /* Шапка (Grid 1fr auto 1fr для центрирования) */
+        .header { 
+            display: grid; 
+            grid-template-columns: 1fr auto 1fr; 
+            align-items: center; 
+            margin-bottom: 20px; 
+            gap: 12px;
+        }
         .back-btn {
+            justify-self: start;
             background: var(--card);
             color: var(--text);
             text-decoration: none;
@@ -32,9 +39,16 @@
             border: 1px solid var(--border);
             display: flex;
             align-items: center;
+            gap: 6px;
         }
         .back-btn:active { opacity: 0.8; }
-        .page-title { font-size: 20px; font-weight: 700; margin: 0; }
+        .page-title { 
+            font-size: 18px; 
+            font-weight: 700; 
+            margin: 0; 
+            text-align: center; 
+            white-space: nowrap;
+        }
 
         /* Фильтры */
         .filters {
@@ -95,18 +109,82 @@
             width: 100%;
         }
 
-        /* Специфичные элементы */
-        .select-wrapper { margin-bottom: 16px; }
-        select {
+        /* Кастомный Dropdown */
+        .custom-select {
+            position: relative;
             width: 100%;
+            user-select: none;
+            margin-bottom: 16px;
+        }
+        .custom-select-trigger {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 15px;
+            transition: border-color 0.2s;
+        }
+        .custom-select.open .custom-select-trigger {
+            border-color: var(--accent);
+        }
+        .custom-select-options {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            z-index: 100;
+            max-height: 250px;
+            overflow-y: auto;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        .custom-select.open .custom-select-options {
+            display: block;
+        }
+        .custom-search-wrapper {
+            padding: 8px;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            background: var(--card);
+            z-index: 2;
+        }
+        .custom-search-wrapper input {
+            width: 100%;
+            padding: 8px 12px;
             background: var(--bg);
             border: 1px solid var(--border);
             color: var(--text);
-            padding: 12px;
-            border-radius: 10px;
-            font-size: 15px;
+            border-radius: 6px;
             outline: none;
-            appearance: none;
+            font-size: 14px;
+        }
+        .custom-search-wrapper input:focus {
+            border-color: var(--accent);
+        }
+        .options-list {
+            padding: 4px 0;
+        }
+        .custom-option {
+            padding: 10px 12px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.15s;
+        }
+        .custom-option:hover {
+            background: var(--border);
+        }
+        .custom-option.active {
+            color: var(--accent);
+            font-weight: 600;
+            background: rgba(59, 130, 246, 0.1);
         }
 
         .stat-grid {
@@ -136,13 +214,20 @@
             color: var(--muted);
             font-size: 16px;
         }
+        
+        /* Утилиты для SVG */
+        svg { flex-shrink: 0; }
     </style>
 </head>
 <body>
 
     <div class="header">
-        <a href="index.html" class="back-btn">◀ Назад в журнал</a>
+        <a href="index.html" class="back-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            Назад
+        </a>
         <h1 class="page-title">Аналитика</h1>
+        <div></div> <!-- Пустая колонка для симметрии -->
     </div>
 
     <div class="filters" id="filters">
@@ -167,7 +252,8 @@
         <!-- Рейтинг студентов -->
         <div class="card">
             <div class="card-title">Рейтинг студентов</div>
-            <div class="chart-container">
+            <!-- Контейнер для графика (высота задается в JS) -->
+            <div class="chart-container" id="rankChartContainer">
                 <canvas id="rankChart"></canvas>
             </div>
         </div>
@@ -175,9 +261,21 @@
         <!-- Индивидуальная статистика -->
         <div class="card">
             <div class="card-title">Статистика студента</div>
-            <div class="select-wrapper">
-                <select id="studentSelect" onchange="renderIndividualStats()"></select>
+            
+            <!-- Кастомный выпадающий список -->
+            <div class="custom-select" id="customSelect">
+                <div class="custom-select-trigger" onclick="toggleDropdown()">
+                    <span id="selectLabel">Выберите студента</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                </div>
+                <div class="custom-select-options">
+                    <div class="custom-search-wrapper">
+                        <input type="text" id="searchInput" placeholder="Поиск по имени..." oninput="filterOptions()">
+                    </div>
+                    <div class="options-list" id="optionsList"></div>
+                </div>
             </div>
+
             <div class="stat-grid">
                 <div class="stat-box">
                     <div class="stat-val" id="indAttended">0</div>
@@ -199,10 +297,10 @@
     </div>
 
 <script>
-    // ===== Базовая инициализация данных =====
     let students = [];
     let attendance = {};
-    let currentPeriod = 'current'; // 'current' | 'past' | 'all'
+    let currentPeriod = 'current'; 
+    let currentSelectedStudent = '';
 
     let charts = {
         group: null,
@@ -210,7 +308,6 @@
         ind: null
     };
 
-    // Настройки цвета Chart.js для тёмной темы
     Chart.defaults.color = '#94a3b8';
     Chart.defaults.borderColor = '#334155';
     Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -226,19 +323,11 @@
     }
 
     function getLessonsForDay(dayIndex) {
-        if (dayIndex === 0) return []; // Воскресенье - выходной
+        if (dayIndex === 0) return [];
         if (dayIndex === 1) return ['Р/В', '1', '2', '3', '4', '5', '6'];
         return ['1', '2', '3', '4', '5', '6'];
     }
 
-    function getDateKey(date) {
-        const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        const d = String(date.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-    }
-
-    // ===== Фильтрация =====
     function setPeriod(period) {
         currentPeriod = period;
         document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -262,32 +351,25 @@
             }
         }
 
-        // Собираем все даты из attendance, которые подходят под условия
         const dates = [];
         for (let key in attendance) {
             const parts = key.split('-');
             const d = new Date(parts[0], parts[1] - 1, parts[2]);
             d.setHours(0, 0, 0, 0);
 
-            // Будущие даты и воскресенья отбрасываем сразу
             if (d > today || d.getDay() === 0) continue;
 
-            if (currentPeriod === 'current') {
-                if (d.getMonth() !== targetMonth || d.getFullYear() !== targetYear) continue;
-            } else if (currentPeriod === 'past') {
+            if (currentPeriod === 'current' || currentPeriod === 'past') {
                 if (d.getMonth() !== targetMonth || d.getFullYear() !== targetYear) continue;
             }
-            // Если 'all' - добавляем все
 
             dates.push({ date: d, key: key });
         }
 
-        // Сортируем по хронологии
         dates.sort((a, b) => a.date - b.date);
         return dates;
     }
 
-    // ===== Главная функция обновления =====
     function updateDashboard() {
         loadData();
 
@@ -300,7 +382,6 @@
 
         const filteredDates = getFilteredDates();
         
-        // Если за выбранный период нет вообще никаких записей
         if (filteredDates.length === 0) {
             document.getElementById('emptyState').style.display = 'block';
             document.getElementById('emptyState').innerHTML = 'За выбранный период данных нет.';
@@ -314,10 +395,8 @@
         renderGroupChart(filteredDates);
         renderRankChart(filteredDates);
         populateStudentSelect();
-        renderIndividualStats();
     }
 
-    // ===== 1. График группы =====
     function renderGroupChart(filteredDates) {
         const labels = [];
         const dataPercent = [];
@@ -369,7 +448,6 @@
         });
     }
 
-    // ===== 2. Рейтинг студентов =====
     function renderRankChart(filteredDates) {
         const stats = students.map(st => {
             let attended = 0;
@@ -385,8 +463,6 @@
 
             return {
                 name: st,
-                attended: attended,
-                total: total,
                 percent: total > 0 ? Math.round((attended / total) * 100) : 0
             };
         });
@@ -396,6 +472,10 @@
 
         const labels = stats.map(s => s.name);
         const dataPercent = stats.map(s => s.percent);
+
+        // Динамическая высота контейнера
+        const container = document.getElementById('rankChartContainer');
+        container.style.height = (students.length * 28 + 60) + 'px';
 
         if (charts.rank) charts.rank.destroy();
 
@@ -408,7 +488,8 @@
                     label: 'Посещаемость (%)',
                     data: dataPercent,
                     backgroundColor: '#10b981',
-                    borderRadius: 4
+                    borderRadius: { topRight: 4, bottomRight: 4 },
+                    borderSkipped: false
                 }]
             },
             options: {
@@ -416,42 +497,79 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    x: { beginAtZero: true, max: 100, ticks: { callback: value => value + '%' } }
+                    y: { 
+                        ticks: { 
+                            autoSkip: false,
+                            color: '#94a3b8',
+                            font: { size: 12 }
+                        } 
+                    },
+                    x: { 
+                        beginAtZero: true, 
+                        max: 100, 
+                        ticks: { callback: value => value + '%' } 
+                    }
                 },
                 plugins: { legend: { display: false } }
             }
         });
     }
 
-    // ===== 3. Индивидуальная статистика =====
+    function toggleDropdown() {
+        document.getElementById('customSelect').classList.toggle('open');
+    }
+
+    // Закрытие по клику вне области
+    document.addEventListener('click', (e) => {
+        const dropdown = document.getElementById('customSelect');
+        if (dropdown && !dropdown.contains(e.target)) {
+            dropdown.classList.remove('open');
+        }
+    });
+
+    function filterOptions() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        document.querySelectorAll('.custom-option').forEach(el => {
+            el.style.display = el.innerText.toLowerCase().includes(query) ? 'block' : 'none';
+        });
+    }
+
     function populateStudentSelect() {
-        const select = document.getElementById('studentSelect');
-        const currentVal = select.value;
+        const list = document.getElementById('optionsList');
+        list.innerHTML = '';
         
-        select.innerHTML = '';
+        if (students.length > 0 && !currentSelectedStudent) {
+            currentSelectedStudent = students[0];
+        }
+
         students.forEach(st => {
-            const opt = document.createElement('option');
-            opt.value = st;
-            opt.innerText = st;
-            select.appendChild(opt);
+            const div = document.createElement('div');
+            div.className = 'custom-option' + (st === currentSelectedStudent ? ' active' : '');
+            div.innerText = st;
+            div.onclick = () => {
+                currentSelectedStudent = st;
+                document.getElementById('selectLabel').innerText = st;
+                document.getElementById('customSelect').classList.remove('open');
+                document.querySelectorAll('.custom-option').forEach(el => {
+                    el.classList.toggle('active', el.innerText === st);
+                });
+                renderIndividualStats();
+            };
+            list.appendChild(div);
         });
 
-        // Восстанавливаем выбор или ставим первого
-        if (students.includes(currentVal)) {
-            select.value = currentVal;
-        }
+        document.getElementById('selectLabel').innerText = currentSelectedStudent || 'Выберите студента';
+        renderIndividualStats();
     }
 
     function renderIndividualStats() {
-        const student = document.getElementById('studentSelect').value;
+        const student = currentSelectedStudent;
         if (!student) return;
 
         const filteredDates = getFilteredDates();
         
         let totalAttended = 0;
         let totalLessons = 0;
-        
-        // Статистика по дням недели для пропусков (0 - Вс, 1 - Пн, ..., 6 - Сб)
         const missedByDay = [0, 0, 0, 0, 0, 0, 0]; 
 
         filteredDates.forEach(item => {
@@ -471,14 +589,11 @@
         const totalMissed = totalLessons - totalAttended;
         const percent = totalLessons > 0 ? Math.round((totalAttended / totalLessons) * 100) : 0;
 
-        // Обновляем карточки
         document.getElementById('indAttended').innerText = totalAttended;
         document.getElementById('indMissed').innerText = totalMissed;
         document.getElementById('indPercent').innerText = percent + '%';
-        
         document.getElementById('indPercent').style.color = percent >= 80 ? '#10b981' : (percent >= 50 ? '#f59e0b' : '#ef4444');
 
-        // График по дням недели
         if (charts.ind) charts.ind.destroy();
 
         const ctx = document.getElementById('indChart').getContext('2d');
@@ -507,7 +622,6 @@
         });
     }
 
-    // Запуск при загрузке
     updateDashboard();
 </script>
 </body>
