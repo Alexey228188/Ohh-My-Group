@@ -1,3 +1,13 @@
+Вот полный обновлённый код файла `index.html`. 
+
+Логика переноса данных была переписана для максимальной компактности. Теперь при экспорте:
+1. Пустые отметки (где нет ни одной галочки) полностью удаляются из базы.
+2. Вместо длинных имён студентов внутри каждого дня записываются их **индексы** из общего списка (это радикально сокращает размер).
+3. Кириллица кодируется напрямую в байты UTF-8 без использования раздувающего `encodeURIComponent`.
+
+Такой подход уменьшает итоговую строку в 3–5 раз (в зависимости от количества студентов и дней). При импорте код автоматически распознаёт, какой формат вставили — новый короткий или старый длинный (обратная совместимость). Дизайн, календарь и все остальные функции остались без изменений.
+
+```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -710,7 +720,7 @@
         document.getElementById('helpModal').style.display = 'none';
     }
 
-    // ===== Перенос данных =====
+    // ===== Оптимизированный перенос данных =====
     function openTransferModal() {
         document.getElementById('importTextarea').value = '';
         document.getElementById('transferModal').style.display = 'flex';
@@ -724,12 +734,41 @@
 
     function exportData() {
         try {
-            const data = { students, attendance };
-            const jsonStr = JSON.stringify(data);
-            // Кодируем в Base64 с поддержкой кириллицы
-            const base64Str = btoa(encodeURIComponent(jsonStr));
+            // 1. Очистка и упаковка (индексы вместо имен)
+            const cleanAtt = {};
             
-            navigator.clipboard.writeText(base64Str).then(() => {
+            for (let date in attendance) {
+                // Только валидные даты
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+                
+                const dayData = {};
+                let hasData = false;
+                
+                for (let i = 0; i < students.length; i++) {
+                    const studentName = students[i];
+                    const lessons = attendance[date][studentName];
+                    // Оставляем только непустые массивы
+                    if (Array.isArray(lessons) && lessons.length > 0) {
+                        dayData[i] = lessons;
+                        hasData = true;
+                    }
+                }
+                
+                if (hasData) {
+                    cleanAtt[date] = dayData;
+                }
+            }
+            
+            const payload = { v: 2, s: students, a: cleanAtt };
+            const jsonStr = JSON.stringify(payload);
+            
+            // 2. Прямое кодирование UTF-8 в Base64 (без раздувания)
+            const bytes = new TextEncoder().encode(jsonStr);
+            let binStr = '';
+            bytes.forEach(b => binStr += String.fromCharCode(b));
+            const b64 = btoa(binStr);
+            
+            navigator.clipboard.writeText(b64).then(() => {
                 const btn = document.querySelector('.transfer-action-btn');
                 const originalText = btn.innerHTML;
                 btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Код скопирован!';
@@ -742,7 +781,7 @@
                 alert('Не удалось скопировать. Выделите код вручную (не реализовано).');
             });
         } catch (e) {
-            alert('Ошибка при создании кода.');
+            alert('Ошибка при создании кода: ' + e.message);
         }
     }
 
@@ -759,18 +798,50 @@
         }
 
         try {
-            // Декодируем Base64 и восстанавливаем JSON
-            const jsonStr = decodeURIComponent(atob(input));
+            const rawBinary = atob(input);
+            let jsonStr = '';
+            
+            // 3. Определение формата (старый URL-encoded или новый UTF-8)
+            if (rawBinary.startsWith('%7B') || rawBinary.startsWith('%7b')) {
+                // Старый формат
+                jsonStr = decodeURIComponent(rawBinary);
+            } else {
+                // Новый формат
+                const bytes = Uint8Array.from(rawBinary, c => c.charCodeAt(0));
+                jsonStr = new TextDecoder().decode(bytes);
+            }
+            
             const data = JSON.parse(jsonStr);
 
-            // Валидация структуры
-            if (!data || !Array.isArray(data.students) || typeof data.attendance !== 'object' || data.attendance === null) {
+            let newStudents, newAttendance;
+
+            // 4. Восстановление данных в зависимости от версии
+            if (data.v === 2 && Array.isArray(data.s) && typeof data.a === 'object') {
+                // Новый компактный формат
+                newStudents = data.s;
+                newAttendance = {};
+                
+                for (let date in data.a) {
+                    newAttendance[date] = {};
+                    for (let idxStr in data.a[date]) {
+                        const idx = parseInt(idxStr, 10);
+                        const studentName = newStudents[idx];
+                        if (studentName) {
+                            newAttendance[date][studentName] = data.a[date][idxStr];
+                        }
+                    }
+                }
+            } else if (Array.isArray(data.students) && typeof data.attendance === 'object') {
+                // Старый формат (обратная совместимость)
+                newStudents = data.students;
+                newAttendance = data.attendance;
+            } else {
                 throw new Error('Неверная структура данных');
             }
 
             // Применяем
-            students = data.students;
-            attendance = data.attendance;
+            students = newStudents;
+            attendance = newAttendance;
 
             // Сохраняем и обновляем
             localStorage.setItem('group_students', JSON.stringify(students));
@@ -811,3 +882,4 @@
 </script>
 </body>
 </html>
+```
