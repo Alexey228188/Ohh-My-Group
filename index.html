@@ -13,42 +13,36 @@
             --accent: #3b82f6;
             --green: #10b981;
             --red: #ef4444;
+            --yellow: #f59e0b;
             --border: #334155;
         }
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; padding-bottom: 40px; }
         .header { background: var(--card); padding: 16px; border-radius: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
-        .date-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         
+        .date-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         .date-nav button { 
-            background: var(--border); 
-            color: var(--text); 
-            border: none; 
-            padding: 8px 14px; 
-            border-radius: 10px; 
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            background: var(--border); color: var(--text); border: none; padding: 8px 14px; border-radius: 10px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
         }
         .date-nav button:active { opacity: 0.8; }
         .date-title { font-size: 18px; font-weight: 700; text-align: center; }
-        .day-badge { text-align: center; color: var(--accent); font-size: 14px; font-weight: 600; }
+        
+        .day-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 4px; }
+        .day-badge { color: var(--accent); font-size: 14px; font-weight: 600; }
+        
+        /* Кнопка "Выходной" */
+        .holiday-toggle { 
+            display: flex; align-items: center; gap: 6px; background: transparent; color: var(--muted); 
+            border: 1px solid var(--border); padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.2s;
+        }
+        .holiday-toggle.active { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.3); }
+        .holiday-toggle:active { opacity: 0.8; }
 
-        .action-row { display: flex; gap: 8px; margin-top: 12px; }
+        .action-row { display: flex; gap: 8px; }
         .action-btn {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 10px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            border: none;
-            cursor: pointer;
-            text-decoration: none;
+            flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 10px; border-radius: 10px; font-size: 14px; font-weight: 600; border: none; cursor: pointer; text-decoration: none;
         }
         .btn-primary { background: var(--accent); color: white; }
         .btn-secondary { background: var(--border); color: var(--text); }
@@ -59,26 +53,20 @@
         .add-box button { background: var(--accent); color: white; border: none; padding: 0 18px; border-radius: 12px; font-weight: 600; font-size: 15px; cursor: pointer; }
 
         .student-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
-        .student-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; }
-        .student-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+        .student-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 6px; }
+        .student-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
         .student-name { font-size: 16px; font-weight: 600; word-break: break-word; }
+        
+        .badges-row { display: flex; flex-wrap: wrap; gap: 6px; }
         .missed-badge { font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 600; background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
         .missed-badge.zero { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
-        
+        .missed-badge.excused { background: rgba(245, 158, 11, 0.15); color: #fcd34d; display: flex; align-items: center; gap: 4px; }
+
         .student-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-        .act-btn { 
-            background: none; 
-            border: none; 
-            color: var(--muted); 
-            padding: 6px; 
-            border-radius: 8px; 
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
+        .act-btn { background: none; border: none; color: var(--muted); padding: 6px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .act-btn:active { background: var(--border); }
         .act-btn:disabled { opacity: 0.25; cursor: default; }
+        .act-btn.excused-active { color: var(--yellow); }
         .del-btn { background: none; border: none; color: var(--red); padding: 6px; cursor: pointer; display: flex; }
 
         .lessons-grid { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -91,56 +79,24 @@
         .copy-btn { background: var(--accent); color: white; border: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
         .summary-text { font-size: 14px; line-height: 1.6; color: var(--muted); white-space: pre-line; }
         .summary-divider { height: 1px; background: var(--border); margin: 12px 0; }
-        
-        .sunday-msg { 
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-            text-align: center; 
-            padding: 40px 20px; 
-            color: var(--muted); 
-            font-size: 16px; 
-        }
 
-        /* Кнопка переноса данных */
-        .transfer-section {
-            display: flex;
-            justify-content: center;
-            margin-top: 20px;
-        }
-        .transfer-btn {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: transparent;
-            color: var(--muted);
-            border: 1px solid var(--border);
-            padding: 10px 16px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s, color 0.2s;
-        }
-        .transfer-btn:hover {
-            background: var(--card);
-            color: var(--text);
-        }
+        .sunday-msg { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 40px 20px; color: var(--muted); font-size: 16px; }
 
-        /* ===== Модальное окно «Ведомость за месяц» ===== */
+        .transfer-section { display: flex; justify-content: center; margin-top: 20px; }
+        .transfer-btn { display: flex; align-items: center; gap: 8px; background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s, color 0.2s; }
+        .transfer-btn:hover { background: var(--card); color: var(--text); }
+
+        /* ===== Модальные окна ===== */
         .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); z-index: 1000; justify-content: center; align-items: center; padding: 12px; }
         .modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 1400px; height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
         .modal-header { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
         .month-nav-btn { background: var(--border); color: var(--text); border: none; padding: 6px 14px; border-radius: 8px; font-weight: 700; font-size: 15px; cursor: pointer; height: 34px; display: flex; align-items: center; justify-content: center; }
         .month-nav-btn:active { opacity: 0.8; }
-        .help-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; background: var(--border); color: var(--accent); border: none; font-size: 17px; font-weight: 700; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; line-height: 1; }
-        .help-btn:active { opacity: 0.8; }
+        .help-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; background: var(--border); color: var(--accent); border: none; font-size: 17px; font-weight: 700; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
         .month-title { font-size: 16px; font-weight: 700; text-align: center; flex: 1; }
         .modal-close { background: none; border: none; color: var(--red); padding: 4px 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        
         .table-wrapper { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
-
         .monthly-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 12px; color: var(--text); }
         .monthly-table th, .monthly-table td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: center; background: var(--card); height: 34px; }
         .monthly-table thead th { position: sticky; top: 0; z-index: 2; background: #26334d; font-weight: 700; white-space: nowrap; color: var(--text); }
@@ -151,15 +107,18 @@
         .monthly-table .col-total { width: 52px; min-width: 52px; max-width: 52px; font-weight: 700; color: var(--accent); }
         .monthly-table .strike {
             background-image: linear-gradient(to top right, transparent calc(50% - 0.5px), rgba(148, 163, 184, 0.55) calc(50% - 0.5px), rgba(148, 163, 184, 0.55) calc(50% + 0.5px), transparent calc(50% + 0.5px));
-            color: var(--muted);
-            opacity: 0.55;
+            color: var(--muted); opacity: 0.55;
         }
+        
+        /* Блок итогов под таблицей */
+        .monthly-summary { padding: 16px; background: var(--bg); border-top: 1px solid var(--border); font-size: 14px; line-height: 1.6; color: var(--text); flex-shrink: 0; }
+        .monthly-summary-title { font-weight: 700; margin-bottom: 6px; color: var(--accent); }
+        .monthly-summary span { font-weight: 600; }
 
-        /* ===== Подсказка (help) ===== */
+        /* Подсказка (help) */
         .help-overlay { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); z-index: 1100; justify-content: center; align-items: center; padding: 12px; }
         .help-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 520px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
         .help-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
-        .help-header-title { font-size: 16px; font-weight: 700; }
         .help-body { padding: 16px; overflow-y: auto; font-size: 14px; line-height: 1.55; color: var(--text); }
         .help-intro { color: var(--muted); margin: 0 0 16px; }
         .help-item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
@@ -172,46 +131,31 @@
         .help-desc span { color: var(--muted); }
         .help-footer { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; flex-shrink: 0; }
         .help-ok-btn { background: var(--accent); color: white; border: none; padding: 8px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
-        .help-ok-btn:active { opacity: 0.85; }
-        
-        /* ===== Модальное окно переноса данных ===== */
+
+        /* Перенос данных */
         .transfer-modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 500px; display: flex; flex-direction: column; overflow: hidden; }
         .transfer-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
         .transfer-group { display: flex; flex-direction: column; gap: 8px; }
         .transfer-group-title { font-size: 15px; font-weight: 700; color: var(--text); }
         .transfer-desc { font-size: 13px; color: var(--muted); line-height: 1.4; margin: 0; }
-        .transfer-textarea { 
-            width: 100%; 
-            height: 90px; 
-            background: var(--bg); 
-            border: 1px solid var(--border); 
-            color: var(--text); 
-            padding: 10px; 
-            border-radius: 8px; 
-            font-size: 13px; 
-            resize: none; 
-            outline: none;
-            font-family: monospace;
-        }
+        .transfer-textarea { width: 100%; height: 90px; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px; font-size: 13px; resize: none; outline: none; font-family: monospace; }
         .transfer-textarea:focus { border-color: var(--accent); }
-        .transfer-action-btn {
-            background: var(--accent);
-            color: white;
-            border: none;
-            padding: 10px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 6px;
-            transition: opacity 0.2s;
-        }
+        .transfer-action-btn { background: var(--accent); color: white; border: none; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; transition: opacity 0.2s; }
         .transfer-action-btn:active { opacity: 0.85; }
         .transfer-divider { height: 1px; background: var(--border); margin: 4px 0; }
-        
+
+        /* Модалка причины */
+        .excused-modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 400px; display: flex; flex-direction: column; overflow: hidden; }
+        .excused-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+        .radio-group { display: flex; gap: 16px; margin-bottom: 8px; }
+        .radio-label { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+        .excused-textarea { width: 100%; height: 80px; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px; font-size: 14px; resize: none; outline: none; display: none; }
+        .excused-textarea.visible { display: block; }
+        .excused-textarea:focus { border-color: var(--accent); }
+        .excused-actions { display: flex; gap: 8px; }
+        .btn-save { flex: 1; background: var(--accent); color: white; border: none; padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        .btn-clear { background: transparent; color: var(--red); border: 1px solid var(--red); padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+
         svg { flex-shrink: 0; }
     </style>
 </head>
@@ -227,7 +171,13 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
         </button>
     </div>
-    <div class="day-badge" id="dayDisplay"></div>
+    <div class="day-row">
+        <div class="day-badge" id="dayDisplay"></div>
+        <button class="holiday-toggle" id="holidayToggleBtn" onclick="toggleHoliday()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            <span id="holidayToggleText">Выходной</span>
+        </button>
+    </div>
     
     <div class="action-row">
         <button class="action-btn btn-primary" onclick="openMonthlyReport()">
@@ -258,7 +208,6 @@
     <div class="summary-text" id="lessonStatsText"></div>
 </div>
 
-<!-- Кнопка переноса данных -->
 <div class="transfer-section">
     <button class="transfer-btn" onclick="openTransferModal()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4"/></svg>
@@ -266,7 +215,7 @@
     </button>
 </div>
 
-<!-- Модальное окно: ведомость за месяц -->
+<!-- Модальное окно: ведомость -->
 <div id="monthlyModal" class="modal-overlay" onclick="if(event.target===this)closeMonthlyReport()">
     <div class="modal-content">
         <div class="modal-header">
@@ -290,6 +239,7 @@
                 <tbody id="monthlyBody"></tbody>
             </table>
         </div>
+        <div class="monthly-summary" id="monthlySummary"></div>
     </div>
 </div>
 
@@ -297,52 +247,19 @@
 <div id="helpModal" class="help-overlay" onclick="if(event.target===this)closeHelp()">
     <div class="help-content">
         <div class="help-header">
-            <div class="help-header-title">Как читать ведомость</div>
+            <div class="month-title" style="text-align: left;">Как читать ведомость</div>
             <button class="modal-close" onclick="closeHelp()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
         </div>
         <div class="help-body">
-            <p class="help-intro">
-                Это готовая ведомость учёта пропущенных уроков за месяц — удобно
-                переносить данные в бумажный журнал. Ниже — расшифровка всех типов ячеек.
-            </p>
-
-            <div class="help-item">
-                <div class="help-cell">3</div>
-                <div class="help-desc">
-                    <strong>Цифра в клетке</strong><br>
-                    <span>Количество пропущенных уроков ученика за этот день.</span>
-                </div>
-            </div>
-
-            <div class="help-item">
-                <div class="help-cell"></div>
-                <div class="help-desc">
-                    <strong>Пустая клетка</strong><br>
-                    <span>Ученик был на всех парах (0 пропусков) либо этот день ещё не наступил.</span>
-                </div>
-            </div>
-
-            <div class="help-item">
-                <div class="help-cell strike"></div>
-                <div class="help-desc">
-                    <strong>Зачёркнутая клетка</strong><br>
-                    <span>Выходной (воскресенье) или такого числа в месяце нет (например, 31-е в коротком месяце).</span>
-                </div>
-            </div>
-
-            <div class="help-item">
-                <div class="help-cell total">14</div>
-                <div class="help-desc">
-                    <strong>Столбец «Итого»</strong><br>
-                    <span>Общее количество пропущенных уроков ученика за весь выбранный месяц.</span>
-                </div>
-            </div>
+            <p class="help-intro">Это готовая ведомость учёта пропущенных уроков за месяц. Ниже — расшифровка всех типов ячеек.</p>
+            <div class="help-item"><div class="help-cell">3</div><div class="help-desc"><strong>Цифра в клетке</strong><br><span>Количество пропущенных уроков ученика за этот день.</span></div></div>
+            <div class="help-item"><div class="help-cell"></div><div class="help-desc"><strong>Пустая клетка</strong><br><span>Ученик был на всех парах или этот день ещё не наступил.</span></div></div>
+            <div class="help-item"><div class="help-cell strike"></div><div class="help-desc"><strong>Зачёркнутая клетка</strong><br><span>Выходной (воскресенье, праздник) или такого числа нет в месяце.</span></div></div>
+            <div class="help-item"><div class="help-cell total">14</div><div class="help-desc"><strong>Столбец «Итого»</strong><br><span>Общее количество <u>неуважительных</u> пропусков за месяц.</span></div></div>
         </div>
-        <div class="help-footer">
-            <button class="help-ok-btn" onclick="closeHelp()">Понятно</button>
-        </div>
+        <div class="help-footer"><button class="help-ok-btn" onclick="closeHelp()">Понятно</button></div>
     </div>
 </div>
 
@@ -350,34 +267,57 @@
 <div id="transferModal" class="modal-overlay" onclick="if(event.target===this)closeTransferModal()">
     <div class="transfer-modal-content">
         <div class="modal-header">
-            <div class="month-title" style="text-align: left; padding-left: 4px;">Перенос данных</div>
+            <div class="month-title" style="text-align: left;">Перенос данных</div>
             <button class="modal-close" onclick="closeTransferModal()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
         </div>
         <div class="transfer-body">
-            
             <div class="transfer-group">
                 <div class="transfer-group-title">Экспорт (отдать базу)</div>
-                <p class="transfer-desc">Скопируйте код и перешлите его на другое устройство (в мессенджере или почте).</p>
+                <p class="transfer-desc">Скопируйте код и перешлите его на другое устройство.</p>
                 <button class="transfer-action-btn" onclick="exportData()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                     Скопировать код базы
                 </button>
             </div>
-
             <div class="transfer-divider"></div>
-
             <div class="transfer-group">
                 <div class="transfer-group-title">Импорт (загрузить базу)</div>
-                <p class="transfer-desc">Вставьте полученный код ниже. Внимание: текущие данные будут заменены!</p>
+                <p class="transfer-desc">Внимание: текущие данные будут заменены!</p>
                 <textarea id="importTextarea" class="transfer-textarea" placeholder="Вставьте сюда скопированный код..."></textarea>
                 <button class="transfer-action-btn" onclick="importData()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                     Загрузить данные
                 </button>
             </div>
+        </div>
+    </div>
+</div>
 
+<!-- Модальное окно: причина отсутствия -->
+<div id="excusedModal" class="modal-overlay" onclick="if(event.target===this)closeExcusedModal()">
+    <div class="excused-modal-content">
+        <div class="modal-header">
+            <div class="month-title" style="text-align: left;">Причина отсутствия</div>
+            <button class="modal-close" onclick="closeExcusedModal()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="excused-body">
+            <div class="radio-group">
+                <label class="radio-label">
+                    <input type="radio" name="excusedType" value="no" checked onchange="toggleExcusedTextarea()"> Неуважительная
+                </label>
+                <label class="radio-label">
+                    <input type="radio" name="excusedType" value="yes" onchange="toggleExcusedTextarea()"> Уважительная
+                </label>
+            </div>
+            <textarea id="excusedReasonInput" class="excused-textarea" placeholder="Комментарий (например, справка от врача)"></textarea>
+            <div class="excused-actions">
+                <button class="btn-save" onclick="saveExcused()">Сохранить</button>
+                <button class="btn-clear" onclick="clearExcused()">Очистить</button>
+            </div>
         </div>
     </div>
 </div>
@@ -386,8 +326,11 @@
     let currentDate = new Date();
     let students = JSON.parse(localStorage.getItem('group_students')) || ['Иванов Алексей', 'Петров Даня', 'Сидоров Игорь'];
     let attendance = JSON.parse(localStorage.getItem('group_attendance')) || {};
+    let holidays = JSON.parse(localStorage.getItem('group_holidays')) || [];
+    let excused = JSON.parse(localStorage.getItem('group_excused')) || {};
 
     let monthlyViewDate = new Date();
+    let currentExcusedStudentIndex = -1;
 
     const daysOfWeek = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
     const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -407,33 +350,36 @@
         return ['1', '2', '3', '4', '5', '6'];
     }
 
-    function lessonLabel(l) {
-        if (l === 'Р/В') return 'Р/В';
-        const n = parseInt(l, 10);
-        let suffix;
-        if (n === 1) suffix = 'урок';
-        else if (n >= 2 && n <= 4) suffix = 'урока';
-        else suffix = 'уроков';
-        return `${n} ${suffix}`;
+    function isHoliday(key) {
+        return holidays.includes(key);
     }
 
     function escapeHtml(str) {
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function save() {
         localStorage.setItem('group_students', JSON.stringify(students));
         localStorage.setItem('group_attendance', JSON.stringify(attendance));
+        localStorage.setItem('group_holidays', JSON.stringify(holidays));
+        localStorage.setItem('group_excused', JSON.stringify(excused));
         render();
     }
 
     function changeDate(offset) {
         currentDate.setDate(currentDate.getDate() + offset);
         render();
+    }
+
+    function toggleHoliday() {
+        const key = getDateKey(currentDate);
+        const idx = holidays.indexOf(key);
+        if (idx > -1) {
+            holidays.splice(idx, 1);
+        } else {
+            holidays.push(key);
+        }
+        save();
     }
 
     function addStudent() {
@@ -459,15 +405,17 @@
         if (input === null) return;
         const newName = input.trim();
         if (!newName || newName === oldName) return;
-        if (students.includes(newName)) {
-            alert('Такое имя уже есть в списке');
-            return;
-        }
+        if (students.includes(newName)) { alert('Такое имя уже есть в списке'); return; }
         Object.keys(attendance).forEach(dateKey => {
             const day = attendance[dateKey];
             if (day && Object.prototype.hasOwnProperty.call(day, oldName)) {
-                day[newName] = day[oldName];
-                delete day[oldName];
+                day[newName] = day[oldName]; delete day[oldName];
+            }
+        });
+        Object.keys(excused).forEach(dateKey => {
+            const day = excused[dateKey];
+            if (day && Object.prototype.hasOwnProperty.call(day, oldName)) {
+                day[newName] = day[oldName]; delete day[oldName];
             }
         });
         students[index] = newName;
@@ -486,23 +434,79 @@
     function toggleLesson(studentIndex, lesson) {
         const key = getDateKey(currentDate);
         const todayKey = getDateKey(new Date());
-
         if (key < todayKey) {
-            const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            if (!confirm('Изменить посещаемость за прошедший день (' + dateStr + ')?')) return;
+            if (!confirm('Изменить посещаемость за прошедший день (' + currentDate.toLocaleDateString('ru-RU') + ')?')) return;
         }
-
         const student = students[studentIndex];
         if (!attendance[key]) attendance[key] = {};
         if (!attendance[key][student]) attendance[key][student] = [];
-
         const idx = attendance[key][student].indexOf(lesson);
-        if (idx > -1) {
-            attendance[key][student].splice(idx, 1);
+        if (idx > -1) attendance[key][student].splice(idx, 1);
+        else attendance[key][student].push(lesson);
+        save();
+    }
+
+    // Модалка уважительной причины
+    function openExcusedModal(index) {
+        currentExcusedStudentIndex = index;
+        const student = students[index];
+        const key = getDateKey(currentDate);
+        const existingReason = excused[key] && excused[key][student];
+
+        const radios = document.getElementsByName('excusedType');
+        radios[0].checked = !existingReason;
+        radios[1].checked = !!existingReason;
+        
+        const textarea = document.getElementById('excusedReasonInput');
+        textarea.value = existingReason || '';
+        toggleExcusedTextarea();
+
+        document.getElementById('excusedModal').style.display = 'flex';
+    }
+
+    function closeExcusedModal() {
+        document.getElementById('excusedModal').style.display = 'none';
+        currentExcusedStudentIndex = -1;
+    }
+
+    function toggleExcusedTextarea() {
+        const isExcused = document.getElementsByName('excusedType')[1].checked;
+        const textarea = document.getElementById('excusedReasonInput');
+        if (isExcused) textarea.classList.add('visible');
+        else textarea.classList.remove('visible');
+    }
+
+    function saveExcused() {
+        if (currentExcusedStudentIndex === -1) return;
+        const student = students[currentExcusedStudentIndex];
+        const key = getDateKey(currentDate);
+        const isExcused = document.getElementsByName('excusedType')[1].checked;
+        
+        if (isExcused) {
+            const reason = document.getElementById('excusedReasonInput').value.trim();
+            if (!reason) { alert('Пожалуйста, введите причину.'); return; }
+            if (!excused[key]) excused[key] = {};
+            excused[key][student] = reason;
         } else {
-            attendance[key][student].push(lesson);
+            if (excused[key] && excused[key][student]) {
+                delete excused[key][student];
+                if (Object.keys(excused[key]).length === 0) delete excused[key];
+            }
         }
         save();
+        closeExcusedModal();
+    }
+
+    function clearExcused() {
+        if (currentExcusedStudentIndex === -1) return;
+        const student = students[currentExcusedStudentIndex];
+        const key = getDateKey(currentDate);
+        if (excused[key] && excused[key][student]) {
+            delete excused[key][student];
+            if (Object.keys(excused[key]).length === 0) delete excused[key];
+        }
+        save();
+        closeExcusedModal();
     }
 
     function refreshMonthlyReportIfOpen() {
@@ -510,12 +514,8 @@
         if (!modal || modal.style.display !== 'flex') return;
         const wrapper = modal.querySelector('.table-wrapper');
         const scrollTop = wrapper ? wrapper.scrollTop : 0;
-        const scrollLeft = wrapper ? wrapper.scrollLeft : 0;
         renderMonthlyReport();
-        if (wrapper) {
-            wrapper.scrollTop = scrollTop;
-            wrapper.scrollLeft = scrollLeft;
-        }
+        if (wrapper) wrapper.scrollTop = scrollTop;
     }
 
     function render() {
@@ -526,18 +526,29 @@
         const lessons = getLessonsForDay(dayIndex);
         const totalLessons = lessons.length;
 
-        const options = { day: 'numeric', month: 'long', year: 'numeric' };
-        document.getElementById('dateDisplay').innerText = currentDate.toLocaleDateString('ru-RU', options);
+        document.getElementById('dateDisplay').innerText = currentDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
         document.getElementById('dayDisplay').innerText = daysOfWeek[dayIndex];
+
+        // Обновляем состояние кнопки "Выходной"
+        const holidayBtn = document.getElementById('holidayToggleBtn');
+        const holidayText = document.getElementById('holidayToggleText');
+        if (isHoliday(key)) {
+            holidayBtn.classList.add('active');
+            holidayText.innerText = 'Учебный день';
+        } else {
+            holidayBtn.classList.remove('active');
+            holidayText.innerText = 'Выходной';
+        }
 
         const listEl = document.getElementById('studentsList');
         const summaryBlock = document.getElementById('summaryBlock');
 
-        if (totalLessons === 0) {
+        // Если воскресенье или пользовательский выходной
+        if (totalLessons === 0 || isHoliday(key)) {
             listEl.innerHTML = `
                 <div class="sunday-msg">
                     <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg>
-                    Сегодня выходной! Пар нет
+                    Выходной / Пар нет
                 </div>`;
             summaryBlock.style.display = 'none';
             return;
@@ -550,9 +561,20 @@
             const studentLessons = (attendance[key] && attendance[key][student]) || [];
             const attendedCount = studentLessons.length;
             const missedCount = totalLessons - attendedCount;
+            const excusedReason = excused[key] && excused[key][student];
 
-            const badgeClass = missedCount === 0 ? 'missed-badge zero' : 'missed-badge';
-            const badgeText = missedCount === 0 ? 'Без пропусков' : `Пропущено: ${missedCount}`;
+            let badgeClass = 'missed-badge';
+            let badgeText = `Пропущено: ${missedCount}`;
+            let badgeIcon = '';
+
+            if (missedCount === 0) {
+                badgeClass = 'missed-badge zero';
+                badgeText = 'Без пропусков';
+            } else if (excusedReason) {
+                badgeClass = 'missed-badge excused';
+                badgeText = `Уваж. (${missedCount} ур.): ${excusedReason}`;
+                badgeIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>`;
+            }
 
             let buttonsHtml = lessons.map(l => {
                 const isActive = studentLessons.includes(l) ? 'active' : '';
@@ -560,14 +582,21 @@
                 return `<button class="lesson-btn ${isActive} ${isRv}" onclick="toggleLesson(${idx}, '${l}')">${l}</button>`;
             }).join('');
 
+            const isExcusedBtnActive = excusedReason ? 'excused-active' : '';
+
             listEl.innerHTML += `
                 <div class="student-card">
                     <div class="student-top">
                         <div class="student-info">
                             <span class="student-name">${escapeHtml(student)}</span>
-                            <span class="${badgeClass}">${badgeText}</span>
+                            <div class="badges-row">
+                                <span class="${badgeClass}">${badgeIcon} ${badgeText}</span>
+                            </div>
                         </div>
                         <div class="student-actions">
+                            <button class="act-btn ${isExcusedBtnActive}" title="Уважительная причина" onclick="openExcusedModal(${idx})">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+                            </button>
                             <button class="act-btn" title="Выше" onclick="moveStudent(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
                             </button>
@@ -592,12 +621,14 @@
 
     function updateSummary(key, totalLessons, lessons) {
         const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
-        let report = `Посещаемость за ${dateStr} (${daysOfWeek[currentDate.getDay()]}):\nВсего пар: ${totalLessons}\n\n`;
+        let report = `Посещаемость за ${dateStr}:\nВсего пар: ${totalLessons}\n\n`;
 
         students.forEach(student => {
             const attended = (attendance[key] && attendance[key][student]) ? attendance[key][student].length : 0;
             const missed = totalLessons - attended;
-            report += `• ${student} — был: ${attended} | пропущено: ${missed}\n`;
+            const isExcused = excused[key] && excused[key][student];
+            const unexcused = isExcused ? 0 : missed;
+            report += `• ${student} — был: ${attended} | пропущено: ${unexcused}${isExcused ? ' (уваж.)' : ''}\n`;
         });
 
         document.getElementById('summaryText').innerText = report;
@@ -609,15 +640,13 @@
                 const studentLessons = (attendance[key] && attendance[key][student]) || [];
                 if (studentLessons.includes(l)) count++;
             });
-            statsText += `• ${lessonLabel(l)}: ${count} из ${students.length} чел.\n`;
+            statsText += `• ${l === 'Р/В' ? 'Р/В' : l + ' урок'}: ${count} из ${students.length} чел.\n`;
         });
         document.getElementById('lessonStatsText').innerText = statsText.trim();
     }
 
     function copyReport() {
-        const mainText = document.getElementById('summaryText').innerText;
-        const statsText = document.getElementById('lessonStatsText').innerText;
-        const text = mainText + '\n\n' + statsText;
+        const text = document.getElementById('summaryText').innerText + '\n\n' + document.getElementById('lessonStatsText').innerText;
         navigator.clipboard.writeText(text).then(() => {
             const btn = document.querySelector('.copy-btn');
             btn.innerText = 'Скопировано!';
@@ -633,9 +662,7 @@
     }
 
     function closeMonthlyReport() {
-        closeHelp();
-        document.getElementById('monthlyModal').style.display = 'none';
-        document.body.style.overflow = '';
+        closeHelp(); document.getElementById('monthlyModal').style.display = 'none'; document.body.style.overflow = '';
     }
 
     function changeMonth(offset) {
@@ -649,19 +676,19 @@
         document.getElementById('monthTitle').innerText = `${monthNames[month]} ${year}`;
 
         const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = new Date(); today.setHours(0, 0, 0, 0);
 
         let headerHtml = '<th class="col-num">#</th><th class="col-name">ФИО уч-ся</th>';
-        for (let d = 1; d <= 31; d++) {
-            headerHtml += `<th class="col-day">${d}</th>`;
-        }
+        for (let d = 1; d <= 31; d++) headerHtml += `<th class="col-day">${d}</th>`;
         headerHtml += '<th class="col-total">Итого</th>';
         document.getElementById('monthlyHeader').innerHTML = headerHtml;
 
         let bodyHtml = '';
+        let totalExcusedMonth = 0;
+        let totalUnexcusedMonth = 0;
+
         students.forEach((student, idx) => {
-            let totalMissed = 0;
+            let totalUnexcused = 0;
             let rowHtml = `<td class="col-num">${idx + 1}</td>`;
             rowHtml += `<td class="col-name" title="${escapeHtml(student)}">${escapeHtml(student)}</td>`;
 
@@ -673,50 +700,55 @@
                     cellClass += ' strike';
                 } else {
                     const cellDate = new Date(year, month, d);
+                    const key = getDateKey(cellDate);
                     const isSunday = cellDate.getDay() === 0;
                     const isFuture = cellDate > today;
 
-                    if (isSunday) {
+                    if (isSunday || isHoliday(key)) {
                         cellClass += ' strike';
                     } else if (!isFuture) {
-                        const key = getDateKey(cellDate);
                         const dayLessons = getLessonsForDay(cellDate.getDay());
-                        if (dayLessons.length > 0 && attendance[key]) {
-                            const studentLessons = attendance[key][student] || [];
+                        if (dayLessons.length > 0) {
+                            const studentLessons = (attendance[key] && attendance[key][student]) || [];
                             const missed = dayLessons.length - studentLessons.length;
+                            const isExcused = excused[key] && excused[key][student];
+                            
                             if (missed > 0) {
-                                cellContent = missed;
-                                totalMissed += missed;
+                                if (isExcused) {
+                                    totalExcusedMonth += missed;
+                                } else {
+                                    cellContent = missed;
+                                    totalUnexcused += missed;
+                                    totalUnexcusedMonth += missed;
+                                }
                             }
                         }
                     }
                 }
-
                 rowHtml += `<td class="${cellClass}">${cellContent}</td>`;
             }
-
-            rowHtml += `<td class="col-total">${totalMissed}</td>`;
+            rowHtml += `<td class="col-total">${totalUnexcused}</td>`;
             bodyHtml += `<tr>${rowHtml}</tr>`;
         });
 
         document.getElementById('monthlyBody').innerHTML = bodyHtml;
+
+        document.getElementById('monthlySummary').innerHTML = `
+            <div class="monthly-summary-title">Всего пропущено уроков за месяц: <span>${totalExcusedMonth + totalUnexcusedMonth}</span></div>
+            <div>• По уважительной причине: <span style="color: var(--yellow);">${totalExcusedMonth}</span></div>
+            <div>• По неуважительной причине: <span style="color: var(--red);">${totalUnexcusedMonth}</span></div>
+        `;
     }
 
-    function openHelp() {
-        document.getElementById('helpModal').style.display = 'flex';
-    }
+    function openHelp() { document.getElementById('helpModal').style.display = 'flex'; }
+    function closeHelp() { document.getElementById('helpModal').style.display = 'none'; }
 
-    function closeHelp() {
-        document.getElementById('helpModal').style.display = 'none';
-    }
-
-    // ===== Оптимизированный перенос данных =====
+    // ===== Перенос данных =====
     function openTransferModal() {
         document.getElementById('importTextarea').value = '';
         document.getElementById('transferModal').style.display = 'flex';
         document.body.style.overflow = 'hidden';
     }
-
     function closeTransferModal() {
         document.getElementById('transferModal').style.display = 'none';
         document.body.style.overflow = '';
@@ -724,38 +756,31 @@
 
     function exportData() {
         try {
-            // 1. Очистка и упаковка (индексы вместо имен)
             const cleanAtt = {};
-            
             for (let date in attendance) {
-                // Только валидные даты
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-                
                 const dayData = {};
                 let hasData = false;
-                
                 for (let i = 0; i < students.length; i++) {
                     const studentName = students[i];
                     const lessons = attendance[date][studentName];
-                    // Оставляем только непустые массивы
                     if (Array.isArray(lessons) && lessons.length > 0) {
-                        dayData[i] = lessons;
-                        hasData = true;
+                        dayData[i] = lessons; hasData = true;
                     }
                 }
-                
-                if (hasData) {
-                    cleanAtt[date] = dayData;
-                }
+                if (hasData) cleanAtt[date] = dayData;
             }
             
-            const payload = { v: 2, s: students, a: cleanAtt };
+            // Очищаем пустые уважительные причины
+            const cleanExcused = {};
+            for (let date in excused) {
+                if (Object.keys(excused[date]).length > 0) cleanExcused[date] = excused[date];
+            }
+
+            const payload = { v: 3, s: students, a: cleanAtt, h: holidays, e: cleanExcused };
             const jsonStr = JSON.stringify(payload);
-            
-            // 2. Прямое кодирование UTF-8 в Base64 (без раздувания)
             const bytes = new TextEncoder().encode(jsonStr);
-            let binStr = '';
-            bytes.forEach(b => binStr += String.fromCharCode(b));
+            let binStr = ''; bytes.forEach(b => binStr += String.fromCharCode(b));
             const b64 = btoa(binStr);
             
             navigator.clipboard.writeText(b64).then(() => {
@@ -763,88 +788,66 @@
                 const originalText = btn.innerHTML;
                 btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Код скопирован!';
                 btn.style.backgroundColor = 'var(--green)';
-                setTimeout(() => {
-                    btn.innerHTML = originalText;
-                    btn.style.backgroundColor = '';
-                }, 2000);
-            }).catch(() => {
-                alert('Не удалось скопировать. Выделите код вручную (не реализовано).');
-            });
-        } catch (e) {
-            alert('Ошибка при создании кода: ' + e.message);
-        }
+                setTimeout(() => { btn.innerHTML = originalText; btn.style.backgroundColor = ''; }, 2000);
+            }).catch(() => alert('Не удалось скопировать.'));
+        } catch (e) { alert('Ошибка при создании кода: ' + e.message); }
     }
 
     function importData() {
         const input = document.getElementById('importTextarea').value.trim();
-        
-        if (!input) {
-            alert('Вы не вставили код базы.');
-            return;
-        }
-
-        if (!confirm('Заменить текущий журнал данными из кода? Текущие записи на этом устройстве будут перезаписаны.')) {
-            return;
-        }
+        if (!input) { alert('Вы не вставили код базы.'); return; }
+        if (!confirm('Заменить текущий журнал данными из кода?')) return;
 
         try {
             const rawBinary = atob(input);
             let jsonStr = '';
-            
-            // 3. Определение формата (старый URL-encoded или новый UTF-8)
             if (rawBinary.startsWith('%7B') || rawBinary.startsWith('%7b')) {
-                // Старый формат
                 jsonStr = decodeURIComponent(rawBinary);
             } else {
-                // Новый формат
                 const bytes = Uint8Array.from(rawBinary, c => c.charCodeAt(0));
                 jsonStr = new TextDecoder().decode(bytes);
             }
             
             const data = JSON.parse(jsonStr);
+            let newStudents, newAttendance, newHolidays, newExcused;
 
-            let newStudents, newAttendance;
-
-            // 4. Восстановление данных в зависимости от версии
-            if (data.v === 2 && Array.isArray(data.s) && typeof data.a === 'object') {
-                // Новый компактный формат
+            if (data.v === 3 && Array.isArray(data.s)) {
                 newStudents = data.s;
+                newHolidays = data.h || [];
+                newExcused = data.e || {};
                 newAttendance = {};
-                
                 for (let date in data.a) {
                     newAttendance[date] = {};
                     for (let idxStr in data.a[date]) {
                         const idx = parseInt(idxStr, 10);
-                        const studentName = newStudents[idx];
-                        if (studentName) {
-                            newAttendance[date][studentName] = data.a[date][idxStr];
-                        }
+                        if (newStudents[idx]) newAttendance[date][newStudents[idx]] = data.a[date][idxStr];
                     }
                 }
-            } else if (Array.isArray(data.students) && typeof data.attendance === 'object') {
-                // Старый формат (обратная совместимость)
+            } else if (data.v === 2 && Array.isArray(data.s)) {
+                newStudents = data.s;
+                newHolidays = [];
+                newExcused = {};
+                newAttendance = {};
+                for (let date in data.a) {
+                    newAttendance[date] = {};
+                    for (let idxStr in data.a[date]) {
+                        const idx = parseInt(idxStr, 10);
+                        if (newStudents[idx]) newAttendance[date][newStudents[idx]] = data.a[date][idxStr];
+                    }
+                }
+            } else if (Array.isArray(data.students)) {
                 newStudents = data.students;
-                newAttendance = data.attendance;
+                newAttendance = data.attendance || {};
+                newHolidays = []; newExcused = {};
             } else {
                 throw new Error('Неверная структура данных');
             }
 
-            // Применяем
-            students = newStudents;
-            attendance = newAttendance;
-
-            // Сохраняем и обновляем
-            localStorage.setItem('group_students', JSON.stringify(students));
-            localStorage.setItem('group_attendance', JSON.stringify(attendance));
-            
+            students = newStudents; attendance = newAttendance; holidays = newHolidays; excused = newExcused;
+            save();
             closeTransferModal();
-            render();
-            
             alert('Данные успешно загружены!');
-
-        } catch (e) {
-            alert('Неверный код базы, проверьте, что скопировали его полностью.');
-        }
+        } catch (e) { alert('Неверный код базы, проверьте, что скопировали его полностью.'); }
     }
 
     function checkDateChange() {
@@ -853,23 +856,14 @@
         if (todayKey !== lastTodayKey) {
             const wasViewingToday = getDateKey(currentDate) === lastTodayKey;
             lastTodayKey = todayKey;
-            if (wasViewingToday) {
-                currentDate = new Date();
-                render();
-            } else if (document.getElementById('monthlyModal').style.display === 'flex') {
-                renderMonthlyReport();
-            }
+            if (wasViewingToday) { currentDate = new Date(); render(); }
+            else if (document.getElementById('monthlyModal').style.display === 'flex') { renderMonthlyReport(); }
         }
     }
-
     setInterval(checkDateChange, 30000);
-
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) checkDateChange();
-    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDateChange(); });
 
     render();
 </script>
 </body>
 </html>
-
