@@ -97,6 +97,14 @@
         .modal-close { background: none; border: none; color: var(--red); padding: 4px 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         
         .table-wrapper { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
+        
+        /* Обертка для выравнивания текста по ширине таблицы */
+        .table-inner {
+            width: max-content;
+            min-width: 100%;
+            padding-bottom: 16px;
+        }
+
         .monthly-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 12px; color: var(--text); }
         .monthly-table th, .monthly-table td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: center; background: var(--card); height: 34px; }
         .monthly-table thead th { position: sticky; top: 0; z-index: 2; background: #26334d; font-weight: 700; white-space: nowrap; color: var(--text); }
@@ -110,10 +118,19 @@
             color: var(--muted); opacity: 0.55;
         }
         
-        /* Блок итогов под таблицей */
-        .monthly-summary { padding: 16px; background: var(--bg); border-top: 1px solid var(--border); font-size: 14px; line-height: 1.6; color: var(--text); flex-shrink: 0; }
-        .monthly-summary-title { font-weight: 700; margin-bottom: 6px; color: var(--accent); }
-        .monthly-summary span { font-weight: 600; }
+        /* Компактный блок итогов под таблицей (без фона и рамок) */
+        .monthly-summary {
+            margin-top: 10px;
+            padding-right: 16px; /* Небольшой отступ от правого края */
+            font-size: 13px;
+            line-height: 1.4;
+            color: var(--muted);
+            text-align: right;
+        }
+        .monthly-summary .num {
+            font-weight: 600;
+            color: var(--text);
+        }
 
         /* Подсказка (help) */
         .help-overlay { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); z-index: 1100; justify-content: center; align-items: center; padding: 12px; }
@@ -232,14 +249,18 @@
             </button>
         </div>
         <div class="table-wrapper">
-            <table class="monthly-table">
-                <thead>
-                    <tr id="monthlyHeader"></tr>
-                </thead>
-                <tbody id="monthlyBody"></tbody>
-            </table>
+            <!-- Обертка для выравнивания итогов по правому краю таблицы -->
+            <div class="table-inner">
+                <table class="monthly-table">
+                    <thead>
+                        <tr id="monthlyHeader"></tr>
+                    </thead>
+                    <tbody id="monthlyBody"></tbody>
+                </table>
+                <!-- Итоги перемещены сюда -->
+                <div class="monthly-summary" id="monthlySummary"></div>
+            </div>
         </div>
-        <div class="monthly-summary" id="monthlySummary"></div>
     </div>
 </div>
 
@@ -733,10 +754,11 @@
 
         document.getElementById('monthlyBody').innerHTML = bodyHtml;
 
+        // Компактный блок итогов (теперь без фона, выровнен по правому краю)
         document.getElementById('monthlySummary').innerHTML = `
-            <div class="monthly-summary-title">Всего пропущено уроков за месяц: <span>${totalExcusedMonth + totalUnexcusedMonth}</span></div>
-            <div>• По уважительной причине: <span style="color: var(--yellow);">${totalExcusedMonth}</span></div>
-            <div>• По неуважительной причине: <span style="color: var(--red);">${totalUnexcusedMonth}</span></div>
+            Итого пропущено: <span class="num">${totalExcusedMonth + totalUnexcusedMonth}</span><br>
+            По уважительной причине: <span class="num" style="color: var(--yellow);">${totalExcusedMonth}</span><br>
+            По неуважительной причине: <span class="num" style="color: var(--red);">${totalUnexcusedMonth}</span>
         `;
     }
 
@@ -771,7 +793,6 @@
                 if (hasData) cleanAtt[date] = dayData;
             }
             
-            // Очищаем пустые уважительные причины
             const cleanExcused = {};
             for (let date in excused) {
                 if (Object.keys(excused[date]).length > 0) cleanExcused[date] = excused[date];
