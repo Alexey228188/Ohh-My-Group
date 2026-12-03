@@ -14,222 +14,53 @@
             --accent: #3b82f6;
             --green: #10b981;
             --red: #ef4444;
+            --yellow: #f59e0b;
             --border: #334155;
         }
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; padding-bottom: 40px; }
         
-        /* Шапка (Grid 1fr auto 1fr для центрирования) */
-        .header { 
-            display: grid; 
-            grid-template-columns: 1fr auto 1fr; 
-            align-items: center; 
-            margin-bottom: 20px; 
-            gap: 12px;
-        }
-        .back-btn {
-            justify-self: start;
-            background: var(--card);
-            color: var(--text);
-            text-decoration: none;
-            padding: 8px 14px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            border: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
+        .header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 20px; gap: 12px; }
+        .back-btn { justify-self: start; background: var(--card); color: var(--text); text-decoration: none; padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; border: 1px solid var(--border); display: flex; align-items: center; gap: 6px; }
         .back-btn:active { opacity: 0.8; }
-        .page-title { 
-            font-size: 18px; 
-            font-weight: 700; 
-            margin: 0; 
-            text-align: center; 
-            white-space: nowrap;
-        }
+        .page-title { font-size: 18px; font-weight: 700; margin: 0; text-align: center; white-space: nowrap; }
 
-        /* Фильтры */
-        .filters {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 20px;
-            background: var(--card);
-            padding: 6px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-        }
-        .filter-btn {
-            flex: 1;
-            background: transparent;
-            color: var(--muted);
-            border: none;
-            padding: 10px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-        .filter-btn.active {
-            background: var(--accent);
-            color: white;
-        }
+        .filters { display: flex; gap: 8px; margin-bottom: 20px; background: var(--card); padding: 6px; border-radius: 12px; border: 1px solid var(--border); }
+        .filter-btn { flex: 1; background: transparent; color: var(--muted); border: none; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .filter-btn.active { background: var(--accent); color: white; }
 
-        /* Сетка графиков */
-        .dashboard {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 16px;
-        }
-        @media (min-width: 768px) {
-            .dashboard { grid-template-columns: 1fr 1fr; }
-            .card-full { grid-column: 1 / -1; }
-        }
+        .dashboard { display: grid; grid-template-columns: 1fr; gap: 16px; }
+        @media (min-width: 768px) { .dashboard { grid-template-columns: 1fr 1fr; } .card-full { grid-column: 1 / -1; } }
 
-        .card {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-        }
-        .card-title {
-            font-size: 16px;
-            font-weight: 700;
-            margin-bottom: 12px;
-            color: var(--text);
-        }
-        .chart-container {
-            position: relative;
-            flex: 1;
-            min-height: 250px;
-            width: 100%;
-        }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; }
+        .card-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; color: var(--text); }
+        .chart-container { position: relative; flex: 1; min-height: 250px; width: 100%; }
 
-        /* Кастомный Dropdown */
-        .custom-select {
-            position: relative;
-            width: 100%;
-            user-select: none;
-            margin-bottom: 16px;
-        }
-        .custom-select-trigger {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            cursor: pointer;
-            font-size: 15px;
-            transition: border-color 0.2s;
-        }
-        .custom-select.open .custom-select-trigger {
-            border-color: var(--accent);
-        }
-        .custom-select-options {
-            display: none;
-            position: absolute;
-            top: calc(100% + 4px);
-            left: 0;
-            right: 0;
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            z-index: 100;
-            max-height: 250px;
-            overflow-y: auto;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-        }
-        .custom-select.open .custom-select-options {
-            display: block;
-        }
-        .custom-search-wrapper {
-            padding: 8px;
-            border-bottom: 1px solid var(--border);
-            position: sticky;
-            top: 0;
-            background: var(--card);
-            z-index: 2;
-        }
-        .custom-search-wrapper input {
-            width: 100%;
-            padding: 8px 12px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text);
-            border-radius: 6px;
-            outline: none;
-            font-size: 14px;
-        }
-        .custom-search-wrapper input:focus {
-            border-color: var(--accent);
-        }
-        .options-list {
-            padding: 4px 0;
-        }
-        .custom-option {
-            padding: 10px 12px;
-            cursor: pointer;
-            font-size: 14px;
-            transition: background 0.15s;
-        }
-        .custom-option:hover {
-            background: var(--border);
-        }
-        .custom-option.active {
-            color: var(--accent);
-            font-weight: 600;
-            background: rgba(59, 130, 246, 0.1);
-        }
+        .custom-select { position: relative; width: 100%; user-select: none; margin-bottom: 16px; }
+        .custom-select-trigger { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 15px; transition: border-color 0.2s; }
+        .custom-select.open .custom-select-trigger { border-color: var(--accent); }
+        .custom-select-options { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; z-index: 100; max-height: 250px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+        .custom-select.open .custom-select-options { display: block; }
+        .custom-search-wrapper { padding: 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--card); z-index: 2; }
+        .custom-search-wrapper input { width: 100%; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; outline: none; font-size: 14px; }
+        .custom-search-wrapper input:focus { border-color: var(--accent); }
+        .options-list { padding: 4px 0; }
+        .custom-option { padding: 10px 12px; cursor: pointer; font-size: 14px; transition: background 0.15s; }
+        .custom-option:hover { background: var(--border); }
+        .custom-option.active { color: var(--accent); font-weight: 600; background: rgba(59, 130, 246, 0.1); }
 
-        .stat-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            margin-bottom: 16px;
-        }
-        .stat-box {
-            background: var(--bg);
-            padding: 12px;
-            border-radius: 10px;
-            text-align: center;
-            border: 1px solid var(--border);
-        }
+        .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .stat-box { background: var(--bg); padding: 12px; border-radius: 10px; text-align: center; border: 1px solid var(--border); }
         .stat-val { font-size: 20px; font-weight: 700; color: var(--accent); }
         .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
-        /* Заглушка */
-        .empty-state {
-            display: none;
-            text-align: center;
-            padding: 40px 20px;
-            background: var(--card);
-            border-radius: 16px;
-            border: 1px solid var(--border);
-            color: var(--muted);
-            font-size: 16px;
-        }
-        
-        /* Утилиты для SVG */
+        .empty-state { display: none; text-align: center; padding: 40px 20px; background: var(--card); border-radius: 16px; border: 1px solid var(--border); color: var(--muted); font-size: 16px; }
         svg { flex-shrink: 0; }
 
-        /* Адаптация под мобильные экраны */
         @media (max-width: 600px) {
-            .rating-card {
-                padding-left: 8px;
-                padding-right: 8px;
-            }
-            .rating-card .card-title {
-                padding: 0 12px;
-            }
-            .dashboard {
-                gap: 12px;
-            }
+            .rating-card { padding-left: 8px; padding-right: 8px; }
+            .rating-card .card-title { padding: 0 12px; }
+            .dashboard { gap: 12px; }
         }
     </style>
 </head>
@@ -255,7 +86,6 @@
     </div>
 
     <div class="dashboard" id="dashboard" style="display: none;">
-        <!-- График посещаемости по дням -->
         <div class="card card-full">
             <div class="card-title">Посещаемость группы по дням</div>
             <div class="chart-container">
@@ -263,7 +93,6 @@
             </div>
         </div>
 
-        <!-- Рейтинг студентов -->
         <div class="card rating-card">
             <div class="card-title">Рейтинг студентов</div>
             <div class="chart-container" id="rankChartContainer">
@@ -271,11 +100,9 @@
             </div>
         </div>
 
-        <!-- Индивидуальная статистика -->
         <div class="card">
             <div class="card-title">Статистика студента</div>
             
-            <!-- Кастомный выпадающий список -->
             <div class="custom-select" id="customSelect">
                 <div class="custom-select-trigger" onclick="toggleDropdown()">
                     <span id="selectLabel">Выберите студента</span>
@@ -312,20 +139,17 @@
 <script>
     let students = [];
     let attendance = {};
+    let holidays = [];
+    let excused = {};
     let currentPeriod = 'current'; 
     let currentSelectedStudent = '';
 
-    let charts = {
-        group: null,
-        rank: null,
-        ind: null
-    };
+    let charts = { group: null, rank: null, ind: null };
 
     Chart.defaults.color = '#94a3b8';
     Chart.defaults.borderColor = '#334155';
     Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-    // ===== Работа с датами =====
     function getTodayKey() {
         const now = new Date();
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -336,25 +160,23 @@
         try {
             students = JSON.parse(localStorage.getItem('group_students')) || [];
             attendance = JSON.parse(localStorage.getItem('group_attendance')) || {};
+            holidays = JSON.parse(localStorage.getItem('group_holidays')) || [];
+            excused = JSON.parse(localStorage.getItem('group_excused')) || {};
         } catch (e) {
-            students = [];
-            attendance = {};
+            students = []; attendance = {}; holidays = []; excused = {};
         }
     }
 
     function getLessonsForDay(dayIndex) {
-        if (dayIndex === 0) return []; // Воскресенье
+        if (dayIndex === 0) return [];
         if (dayIndex === 1) return ['Р/В', '1', '2', '3', '4', '5', '6'];
         return ['1', '2', '3', '4', '5', '6'];
     }
 
-    // Сокращение имени до формата "Фамилия И."
     function shortenName(name) {
         if (!name) return '';
         const parts = name.trim().split(/\s+/);
-        if (parts.length > 1) {
-            return parts[0] + ' ' + parts[1][0] + '.';
-        }
+        if (parts.length > 1) return parts[0] + ' ' + parts[1][0] + '.';
         return parts[0];
     }
 
@@ -366,7 +188,6 @@
         updateDashboard();
     }
 
-    // Генерация всех будних дней за выбранный период (включая сегодняшний)
     function getFilteredDates() {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -382,7 +203,6 @@
             startDate = new Date(y, m, 1);
             endDate = new Date(y, m + 1, 0);
         } else {
-            // 'all' — берём от самой ранней даты в базе (или от сегодняшней, если база пуста)
             let earliest = null;
             for (let key in attendance) {
                 const parts = key.split('-');
@@ -404,8 +224,9 @@
         
         while (current <= endDate) {
             const dayOfWeek = current.getDay();
-            if (dayOfWeek !== 0) { // Исключаем воскресенья
-                const key = `${current.getFullYear()}-${String(current.getMonth()+1).padStart(2,'0')}-${String(current.getDate()).padStart(2,'0')}`;
+            const key = `${current.getFullYear()}-${String(current.getMonth()+1).padStart(2,'0')}-${String(current.getDate()).padStart(2,'0')}`;
+            
+            if (dayOfWeek !== 0 && !holidays.includes(key)) {
                 dates.push({ date: new Date(current), key: key });
             }
             current.setDate(current.getDate() + 1);
@@ -417,7 +238,6 @@
     function updateDashboard() {
         loadData();
 
-        // Если студентов нет — показываем заглушку
         if (students.length === 0) {
             document.getElementById('emptyState').style.display = 'block';
             document.getElementById('emptyState').innerHTML = 'Данных пока недостаточно для графиков.<br>Добавьте студентов и отметьте посещаемость в журнале.';
@@ -453,14 +273,17 @@
             const totalLessons = getLessonsForDay(item.date.getDay()).length;
             if (totalLessons === 0) return;
 
-            let totalAttended = 0;
+            let totalEffectiveAttended = 0;
             students.forEach(st => {
                 const stLessons = attendance[item.key]?.[st] || [];
-                totalAttended += stLessons.length;
+                let att = stLessons.length;
+                const missed = totalLessons - att;
+                if (excused[item.key]?.[st]) att += missed; // Уважительный пропуск = посещение
+                totalEffectiveAttended += att;
             });
 
             const maxPossible = totalLessons * students.length;
-            const percent = maxPossible > 0 ? Math.round((totalAttended / maxPossible) * 100) : 0;
+            const percent = maxPossible > 0 ? Math.round((totalEffectiveAttended / maxPossible) * 100) : 0;
 
             const dateStr = item.date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
             labels.push(dateStr);
@@ -498,42 +321,41 @@
 
     function renderRankChart(filteredDates) {
         const stats = students.map(st => {
-            let attended = 0;
+            let effectiveAttended = 0;
             let total = 0;
 
             filteredDates.forEach(item => {
                 const lessons = getLessonsForDay(item.date.getDay());
                 if (lessons.length === 0) return;
                 total += lessons.length;
-                // Если в этот день вообще нет данных (attendance[item.key] === undefined), то stLessons = []
-                // Студент автоматически получает 0 посещений и все пропуски за этот день
+                
                 const stLessons = attendance[item.key]?.[st] || [];
-                attended += stLessons.length;
+                let att = stLessons.length;
+                const missed = lessons.length - att;
+                if (excused[item.key]?.[st]) att += missed; // Уважительный пропуск = посещение
+                effectiveAttended += att;
             });
 
             return {
                 name: st,
-                attended: attended,
+                attended: effectiveAttended,
                 total: total,
-                missed: total - attended,
-                percent: total > 0 ? Math.round((attended / total) * 100) : 0
+                missed: total - effectiveAttended,
+                percent: total > 0 ? Math.round((effectiveAttended / total) * 100) : 0
             };
         });
 
-        // Сортируем по убыванию процента
         stats.sort((a, b) => b.percent - a.percent);
 
         const labels = stats.map(s => shortenName(s.name));
         const dataPercent = stats.map(s => s.percent);
 
-        // Динамическая высота контейнера (41px на ученика + отступы)
         const container = document.getElementById('rankChartContainer');
         container.style.height = (students.length * 41 + 50) + 'px';
 
         if (charts.rank) charts.rank.destroy();
 
         const ctx = document.getElementById('rankChart').getContext('2d');
-
         const isMobile = window.innerWidth <= 600;
         const fontSize = isMobile ? 10.5 : 11;
 
@@ -555,39 +377,23 @@
                 indexAxis: 'y',
                 responsive: true,
                 maintainAspectRatio: false,
-                layout: {
-                    padding: { right: 10 }
-                },
+                layout: { padding: { right: 10 } },
                 scales: {
                     y: { 
-                        ticks: { 
-                            autoSkip: false,
-                            color: '#f8fafc',
-                            font: { size: fontSize }
-                        },
+                        ticks: { autoSkip: false, color: '#f8fafc', font: { size: fontSize } },
                         grid: { display: false }
                     },
                     x: { 
-                        beginAtZero: true, 
-                        max: 100,
-                        ticks: { 
-                            stepSize: 25,
-                            callback: value => value + '%',
-                            color: '#94a3b8'
-                        },
-                        grid: {
-                            color: 'rgba(148, 163, 184, 0.15)',
-                            drawBorder: false
-                        }
+                        beginAtZero: true, max: 100,
+                        ticks: { stepSize: 25, callback: value => value + '%', color: '#94a3b8' },
+                        grid: { color: 'rgba(148, 163, 184, 0.15)', drawBorder: false }
                     }
                 },
                 plugins: { 
                     legend: { display: false },
                     tooltip: {
                         callbacks: {
-                            title: function(context) {
-                                return stats[context[0].dataIndex].name;
-                            },
+                            title: function(context) { return stats[context[0].dataIndex].name; },
                             label: function(context) {
                                 const s = stats[context.dataIndex];
                                 return `Посещено: ${s.attended} | Пропущено: ${s.missed} (${s.percent}%)`;
@@ -605,9 +411,7 @@
 
     document.addEventListener('click', (e) => {
         const dropdown = document.getElementById('customSelect');
-        if (dropdown && !dropdown.contains(e.target)) {
-            dropdown.classList.remove('open');
-        }
+        if (dropdown && !dropdown.contains(e.target)) dropdown.classList.remove('open');
     });
 
     function filterOptions() {
@@ -621,13 +425,8 @@
         const list = document.getElementById('optionsList');
         list.innerHTML = '';
         
-        if (students.length > 0 && !currentSelectedStudent) {
-            currentSelectedStudent = students[0];
-        }
-
-        if (currentSelectedStudent && !students.includes(currentSelectedStudent)) {
-            currentSelectedStudent = students[0] || '';
-        }
+        if (students.length > 0 && !currentSelectedStudent) currentSelectedStudent = students[0];
+        if (currentSelectedStudent && !students.includes(currentSelectedStudent)) currentSelectedStudent = students[0] || '';
 
         students.forEach(st => {
             const div = document.createElement('div');
@@ -655,7 +454,7 @@
 
         const filteredDates = getFilteredDates();
         
-        let totalAttended = 0;
+        let totalEffectiveAttended = 0;
         let totalLessons = 0;
         const missedByDay = [0, 0, 0, 0, 0, 0, 0]; 
 
@@ -665,18 +464,23 @@
 
             totalLessons += lessons.length;
             const stLessons = attendance[item.key]?.[student] || [];
-            totalAttended += stLessons.length;
+            let att = stLessons.length;
+            const missed = lessons.length - att;
+            
+            const isExcused = excused[item.key]?.[student];
+            const actualMissed = isExcused ? 0 : missed;
+            
+            totalEffectiveAttended += (att + missed - actualMissed); // посетил + уважительные
 
-            const missedToday = lessons.length - stLessons.length;
-            if (missedToday > 0) {
-                missedByDay[item.date.getDay()] += missedToday;
+            if (actualMissed > 0) {
+                missedByDay[item.date.getDay()] += actualMissed;
             }
         });
 
-        const totalMissed = totalLessons - totalAttended;
-        const percent = totalLessons > 0 ? Math.round((totalAttended / totalLessons) * 100) : 0;
+        const totalMissed = totalLessons - totalEffectiveAttended;
+        const percent = totalLessons > 0 ? Math.round((totalEffectiveAttended / totalLessons) * 100) : 0;
 
-        document.getElementById('indAttended').innerText = totalAttended;
+        document.getElementById('indAttended').innerText = totalEffectiveAttended;
         document.getElementById('indMissed').innerText = totalMissed;
         document.getElementById('indPercent').innerText = percent + '%';
         document.getElementById('indPercent').style.color = percent >= 80 ? '#10b981' : (percent >= 50 ? '#f59e0b' : '#ef4444');
@@ -689,11 +493,8 @@
             data: {
                 labels: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'],
                 datasets: [{
-                    label: 'Пропущено уроков',
-                    data: [
-                        missedByDay[1], missedByDay[2], missedByDay[3], 
-                        missedByDay[4], missedByDay[5], missedByDay[6]
-                    ],
+                    label: 'Пропущено уроков (неуваж.)',
+                    data: [missedByDay[1], missedByDay[2], missedByDay[3], missedByDay[4], missedByDay[5], missedByDay[6]],
                     backgroundColor: '#ef4444',
                     borderRadius: 4
                 }]
@@ -701,15 +502,12 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                scales: {
-                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
-                },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
                 plugins: { legend: { display: false } }
             }
         });
     }
 
-    // ===== Автоматическое обновление =====
     function checkDateChange() {
         const todayKey = getTodayKey();
         if (todayKey !== lastTodayKey) {
@@ -717,26 +515,18 @@
             updateDashboard();
         }
     }
-    
-    // Проверка смены дня каждые 30 секунд
     setInterval(checkDateChange, 30000);
 
-    // Возврат на вкладку
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) {
-            checkDateChange();
-            updateDashboard();
-        }
+        if (!document.hidden) { checkDateChange(); updateDashboard(); }
     });
 
-    // Изменения в localStorage из другой вкладки
     window.addEventListener('storage', (e) => {
-        if (e.key === 'group_students' || e.key === 'group_attendance' || e.key === null) {
+        if (['group_students', 'group_attendance', 'group_holidays', 'group_excused', null].includes(e.key)) {
             updateDashboard();
         }
     });
 
-    // Запуск
     updateDashboard();
 </script>
 </body>
