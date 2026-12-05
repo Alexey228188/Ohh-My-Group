@@ -65,14 +65,14 @@
         .custom-option:hover { background: var(--border); }
         .custom-option.active { color: var(--accent); font-weight: 600; background: rgba(59, 130, 246, 0.1); }
 
-        /* Сетка статистики студента (4 показателя) */
+        /* Сетка статистики студента */
         .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
         @media (min-width: 480px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
         .stat-box { background: var(--bg); padding: 12px; border-radius: 10px; text-align: center; border: 1px solid var(--border); }
         .stat-val { font-size: 20px; font-weight: 700; }
         .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
-        /* Прокрутка для графика рейтинга */
+        /* ===== Рейтинг студентов ===== */
         .rating-scroll-wrapper { 
             max-height: 460px; 
             overflow-y: auto; 
@@ -80,22 +80,202 @@
             padding-right: 4px; 
             border-radius: 8px;
         }
-        /* Стилизация скроллбара для тёмной темы */
         .rating-scroll-wrapper::-webkit-scrollbar { width: 6px; }
         .rating-scroll-wrapper::-webkit-scrollbar-track { background: var(--card); }
         .rating-scroll-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 
-        .empty-state { display: none; text-align: center; padding: 40px 20px; background: var(--card); border-radius: 16px; border: 1px solid var(--border); color: var(--muted); font-size: 16px; }
-        svg { flex-shrink: 0; }
+        .ranking-list { display: flex; flex-direction: column; gap: 2px; }
+
+        .rank-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 4px;
+            border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+            cursor: pointer;
+            transition: background 0.2s;
+            border-radius: 6px;
+        }
+        .rank-row:last-child { border-bottom: none; }
+        .rank-row:hover { background: rgba(51, 65, 85, 0.3); }
+
+        /* Медали */
+        .medal-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            flex-shrink: 0;
+            border: none;
+            background: transparent;
+            outline: none;
+            cursor: pointer;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+            user-select: none;
+            position: relative;
+        }
+        .medal-wrapper:hover { transform: scale(1.18) rotate(-6deg); }
+        .medal-wrapper.gold:hover { filter: drop-shadow(0 0 8px rgba(251,191,36,0.9)) brightness(1.1); }
+        .medal-wrapper.silver:hover { filter: drop-shadow(0 0 8px rgba(203,213,225,0.9)) brightness(1.1); }
+        .medal-wrapper.bronze:hover { filter: drop-shadow(0 0 8px rgba(217,119,6,0.9)) brightness(1.1); }
+        .medal-wrapper:active { transform: scale(0.95) rotate(0deg); }
+        .medal-wrapper.empty { width: 42px; pointer-events: none; }
+
+        .medal-label {
+            font-size: 8px;
+            font-weight: 800;
+            margin-top: 2px;
+            white-space: nowrap;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            text-align: center;
+        }
+        .medal-label.gold { color: #fbbf24; }
+        .medal-label.silver { color: #cbd5e1; }
+        .medal-label.bronze { color: #f59e0b; }
+
+        /* Анимация взрыва медали */
+        .medal-wrapper.burst-gold { animation: burstGold 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes burstGold {
+            0% { transform: scale(1) rotate(0deg); filter: none; }
+            25% { transform: scale(1.55) rotate(-14deg); filter: drop-shadow(0 0 18px #fbbf24) brightness(1.7); }
+            55% { transform: scale(1.15) rotate(6deg); filter: drop-shadow(0 0 10px #fbbf24) brightness(1.3); }
+            100% { transform: scale(1) rotate(0deg); filter: none; }
+        }
+        .medal-wrapper.burst-silver { animation: burstSilver 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes burstSilver {
+            0% { transform: scale(1) rotate(0deg); filter: none; }
+            25% { transform: scale(1.45) rotate(-12deg); filter: drop-shadow(0 0 16px #cbd5e1) brightness(1.6); }
+            55% { transform: scale(1.1) rotate(5deg); filter: drop-shadow(0 0 8px #cbd5e1) brightness(1.25); }
+            100% { transform: scale(1) rotate(0deg); filter: none; }
+        }
+        .medal-wrapper.burst-bronze { animation: burstBronze 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes burstBronze {
+            0% { transform: scale(1) rotate(0deg); filter: none; }
+            25% { transform: scale(1.35) rotate(-10deg); filter: drop-shadow(0 0 14px #d97706) brightness(1.5); }
+            55% { transform: scale(1.05) rotate(4deg); filter: drop-shadow(0 0 6px #d97706) brightness(1.2); }
+            100% { transform: scale(1) rotate(0deg); filter: none; }
+        }
+
+        /* ===== Ударная волна-линза (только 1 место) ===== */
+        .shockwave-lens {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9998;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border: 2px solid rgba(251, 191, 36, 0.9);
+            box-shadow: 
+                0 0 30px 8px rgba(251, 191, 36, 0.75),
+                0 0 80px 20px rgba(251, 191, 36, 0.35),
+                inset 0 0 20px 4px rgba(255, 255, 255, 0.5);
+            -webkit-mask-image: radial-gradient(circle at center, transparent 86%, #000 92%, #000 100%);
+            mask-image: radial-gradient(circle at center, transparent 86%, #000 92%, #000 100%);
+            -webkit-backdrop-filter: blur(4px) brightness(1.4) saturate(1.35) hue-rotate(15deg);
+            backdrop-filter: blur(4px) brightness(1.4) saturate(1.35) hue-rotate(15deg);
+            will-change: width, height, opacity;
+        }
+        .shockwave-lens.no-backdrop {
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+            background: radial-gradient(circle at center, transparent 86%, rgba(251, 191, 36, 0.12) 92%, transparent 100%);
+        }
+
+        .rank-name {
+            width: 85px;
+            font-size: 12px;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-shrink: 0;
+        }
+        
+        .rank-bar-container {
+            flex: 1;
+            height: 16px;
+            background: rgba(148, 163, 184, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+        .rank-bar {
+            height: 100%;
+            background: #10b981;
+            border-radius: 4px;
+            transition: width 0.4s ease-out;
+        }
+
+        .rank-percent {
+            width: 38px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text);
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        /* Всплывающая подсказка */
+        .custom-tooltip {
+            position: absolute;
+            background: var(--card);
+            border: 1px solid var(--border);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--text);
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+            white-space: nowrap;
+        }
+        .custom-tooltip strong { color: var(--accent); }
 
         @media (max-width: 600px) {
             .rating-card { padding-left: 8px; padding-right: 8px; }
             .rating-card .card-title { padding: 0 12px; }
             .dashboard { gap: 12px; }
+            .rank-row { gap: 6px; }
+            .rank-name { width: 75px; font-size: 11px; }
+            .rank-percent { width: 32px; font-size: 11px; }
+            .medal-wrapper { width: 36px; }
+            .medal-wrapper.empty { width: 36px; }
         }
+
+        .empty-state { display: none; text-align: center; padding: 40px 20px; background: var(--card); border-radius: 16px; border: 1px solid var(--border); color: var(--muted); font-size: 16px; }
+        svg { flex-shrink: 0; }
     </style>
 </head>
 <body>
+
+    <!-- Скрытый SVG с градиентами для медалей -->
+    <svg width="0" height="0" style="position:absolute">
+        <defs>
+            <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fef3c7"/>
+                <stop offset="30%" stop-color="#fbbf24"/>
+                <stop offset="100%" stop-color="#b45309"/>
+            </linearGradient>
+            <linearGradient id="silverGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f8fafc"/>
+                <stop offset="30%" stop-color="#e2e8f0"/>
+                <stop offset="100%" stop-color="#64748b"/>
+            </linearGradient>
+            <linearGradient id="bronzeGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fcd34d"/>
+                <stop offset="30%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#78350f"/>
+            </linearGradient>
+        </defs>
+    </svg>
+
+    <!-- Тултип для рейтинга -->
+    <div id="customTooltip" class="custom-tooltip"></div>
 
     <div class="header">
         <a href="index.html" class="back-btn">
@@ -136,9 +316,7 @@
         <div class="card rating-card">
             <div class="card-title">Рейтинг студентов</div>
             <div class="rating-scroll-wrapper">
-                <div class="chart-container" id="rankChartContainer">
-                    <canvas id="rankChart"></canvas>
-                </div>
+                <div class="ranking-list" id="rankingList"></div>
             </div>
         </div>
 
@@ -159,7 +337,6 @@
                 </div>
             </div>
 
-            <!-- 4 показателя -->
             <div class="stat-grid">
                 <div class="stat-box">
                     <div class="stat-val" id="indAttended" style="color: var(--accent);">0</div>
@@ -193,7 +370,7 @@
     let currentPeriod = 'current'; 
     let currentSelectedStudent = '';
 
-    let charts = { group: null, rank: null, ind: null };
+    let charts = { group: null, ind: null };
 
     Chart.defaults.color = '#94a3b8';
     Chart.defaults.borderColor = '#334155';
@@ -227,6 +404,10 @@
         const parts = name.trim().split(/\s+/);
         if (parts.length > 1) return parts[0] + ' ' + parts[1][0] + '.';
         return parts[0];
+    }
+
+    function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function setPeriod(period) {
@@ -310,15 +491,15 @@
         document.getElementById('filters').style.display = 'flex';
 
         renderGroupChart(filteredDates);
-        renderRankChart(filteredDates);
+        renderRankingList(filteredDates);
         populateStudentSelect();
     }
 
-    // ===== 1. График посещаемости группы (с зумом) =====
+    // ===== 1. График посещаемости группы =====
     function renderGroupChart(filteredDates) {
         const labels = [];
         const dataPercent = [];
-        const dayStats = {}; // Для тултипов
+        const dayStats = {}; 
 
         filteredDates.forEach(item => {
             const totalLessons = getLessonsForDay(item.date.getDay()).length;
@@ -344,7 +525,6 @@
                 totalActualLessons += actualLessons;
             });
 
-            // Честный процент: посещенные / (все уроки - уважительные)
             const percent = totalActualLessons > 0 ? Math.round((totalAttended / totalActualLessons) * 100) : 100;
 
             const dateStr = item.date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
@@ -392,17 +572,9 @@
                             }
                         }
                     },
-                    // Настройки зума и панорамирования
                     zoom: {
-                        zoom: {
-                            wheel: { enabled: true },
-                            pinch: { enabled: true },
-                            mode: 'x'
-                        },
-                        pan: {
-                            enabled: true,
-                            mode: 'x'
-                        }
+                        zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' },
+                        pan: { enabled: true, mode: 'x' }
                     }
                 },
                 scales: {
@@ -414,8 +586,7 @@
 
     function zoomGroupChart(dir) {
         if (!charts.group) return;
-        const zoomAmount = dir > 0 ? 1.2 : 0.8;
-        charts.group.zoom(zoomAmount);
+        charts.group.zoom(dir > 0 ? 1.2 : 0.8);
     }
 
     function resetGroupZoom() {
@@ -423,7 +594,27 @@
     }
 
     // ===== 2. Рейтинг студентов =====
-    function renderRankChart(filteredDates) {
+    function createMedalSvg(rank) {
+        let gradId, ribbonColor, textColor, borderColor;
+        if (rank === 1) { gradId = 'goldGrad'; ribbonColor = '#dc2626'; textColor = '#451a03'; borderColor = '#b45309'; }
+        else if (rank === 2) { gradId = 'silverGrad'; ribbonColor = '#2563eb'; textColor = '#0f172a'; borderColor = '#64748b'; }
+        else if (rank === 3) { gradId = 'bronzeGrad'; ribbonColor = '#10b981'; textColor = '#fffbeb'; borderColor = '#78350f'; }
+        else return '';
+
+        return `
+            <svg viewBox="0 0 40 44" width="26" height="30" style="display:block;">
+                <path d="M10 2 L20 12 L30 2 L26 16 L14 16 Z" fill="${ribbonColor}" />
+                <circle cx="20" cy="26" r="14" fill="#1e293b" stroke="${borderColor}" stroke-width="2.5" />
+                <circle cx="20" cy="26" r="11" fill="url(#${gradId})" />
+                <ellipse cx="16" cy="22" rx="5" ry="2.5" fill="rgba(255,255,255,0.4)" transform="rotate(-30 16 22)" />
+                <text x="20" y="31" font-size="13" font-weight="900" text-anchor="middle" fill="${textColor}" font-family="Arial, sans-serif">${rank}</text>
+            </svg>
+        `;
+    }
+
+    function renderRankingList(filteredDates) {
+        hideTooltip();
+
         const stats = students.map(st => {
             let totalAttended = 0;
             let totalExcused = 0;
@@ -448,7 +639,6 @@
                 totalActualLessons += actualLessons;
             });
 
-            // Если все уроки закрыты уважительной — 100%
             const percent = totalActualLessons > 0 ? Math.round((totalAttended / totalActualLessons) * 100) : 100;
 
             return {
@@ -462,69 +652,499 @@
 
         stats.sort((a, b) => b.percent - a.percent);
 
-        const labels = stats.map(s => shortenName(s.name));
-        const dataPercent = stats.map(s => s.percent);
+        // Dense Ranking
+        let currentRank = 1;
+        let prevPercent = -1;
+        stats.forEach(s => {
+            if (s.percent < prevPercent) {
+                currentRank++;
+            }
+            s.rank = currentRank;
+            prevPercent = s.percent;
+        });
 
-        const container = document.getElementById('rankChartContainer');
-        container.style.height = (students.length * 41 + 50) + 'px';
+        let html = '';
+        stats.forEach(s => {
+            let medalHtml = '';
+            let medalClass = '';
+            if (s.rank === 1) { medalHtml = createMedalSvg(1); medalClass = 'gold'; }
+            else if (s.rank === 2) { medalHtml = createMedalSvg(2); medalClass = 'silver'; }
+            else if (s.rank === 3) { medalHtml = createMedalSvg(3); medalClass = 'bronze'; }
+            else { medalHtml = '<div class="medal-wrapper empty"></div>'; }
+            
+            let labelHtml = '';
+            if (s.rank <= 3) {
+                labelHtml = `<span class="medal-label ${medalClass}">${s.rank} место</span>`;
+            }
 
-        if (charts.rank) charts.rank.destroy();
+            html += `
+                <div class="rank-row" 
+                     data-name="${escapeHtml(s.name)}"
+                     data-attended="${s.attended}"
+                     data-excused="${s.excused}"
+                     data-missed="${s.missed}"
+                     data-percent="${s.percent}">
+                    <div class="medal-wrapper ${medalClass}">
+                        ${medalHtml}
+                        ${labelHtml}
+                    </div>
+                    <div class="rank-name">${escapeHtml(shortenName(s.name))}</div>
+                    <div class="rank-bar-container">
+                        <div class="rank-bar" style="width: ${s.percent}%;"></div>
+                    </div>
+                    <div class="rank-percent">${s.percent}%</div>
+                </div>
+            `;
+        });
 
-        const ctx = document.getElementById('rankChart').getContext('2d');
-        const isMobile = window.innerWidth <= 600;
-        const fontSize = isMobile ? 10.5 : 11;
+        document.getElementById('rankingList').innerHTML = html;
+        attachTooltipEvents();
+        attachMedalBurst();
+    }
 
-        charts.rank = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: 'Посещаемость (%)',
-                    data: dataPercent,
-                    backgroundColor: '#10b981',
-                    barPercentage: 0.6,
-                    categoryPercentage: 0.8,
-                    borderRadius: { topRight: 4, bottomRight: 4 },
-                    borderSkipped: false
-                }]
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                maintainAspectRatio: false,
-                layout: { padding: { right: 10 } },
-                scales: {
-                    y: { 
-                        ticks: { autoSkip: false, color: '#f8fafc', font: { size: fontSize } },
-                        grid: { display: false }
-                    },
-                    x: { 
-                        beginAtZero: true, max: 100,
-                        ticks: { stepSize: 25, callback: value => value + '%', color: '#94a3b8' },
-                        grid: { color: 'rgba(148, 163, 184, 0.15)', drawBorder: false }
+    // ===== Тултип =====
+    const tooltip = document.getElementById('customTooltip');
+    const isTouch = window.matchMedia('(hover: none)').matches;
+
+    function showTooltip(row, event, isClick) {
+        tooltip.innerHTML = `
+            <strong>${escapeHtml(row.dataset.name)}</strong><br>
+            Посещено: ${row.dataset.attended}<br>
+            Уваж.: ${row.dataset.excused}<br>
+            Прогулы: ${row.dataset.missed}<br>
+            Процент: ${row.dataset.percent}%
+        `;
+        tooltip.style.display = 'block';
+        
+        if (isClick) {
+            const rect = row.getBoundingClientRect();
+            tooltip.style.left = (rect.left + window.scrollX) + 'px';
+            tooltip.style.top = (rect.bottom + window.scrollY + 6) + 'px';
+        } else {
+            moveTooltip(event);
+        }
+    }
+
+    function moveTooltip(event) {
+        if (tooltip.style.display !== 'block') return;
+        let x = event.clientX + 12;
+        let y = event.clientY + 12;
+        const rect = tooltip.getBoundingClientRect();
+        if (x + rect.width > window.innerWidth) x = event.clientX - rect.width - 12;
+        if (y + rect.height > window.innerHeight) y = event.clientY - rect.height - 12;
+        tooltip.style.left = (x + window.scrollX) + 'px';
+        tooltip.style.top = (y + window.scrollY) + 'px';
+    }
+
+    function hideTooltip() {
+        tooltip.style.display = 'none';
+    }
+
+    function attachTooltipEvents() {
+        const rows = document.querySelectorAll('.rank-row');
+        rows.forEach(row => {
+            if (isTouch) {
+                row.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const isVisible = tooltip.style.display === 'block' && tooltip.dataset.activeRow === row.dataset.name;
+                    if (isVisible) {
+                        hideTooltip();
+                    } else {
+                        showTooltip(row, e, true);
+                        tooltip.dataset.activeRow = row.dataset.name;
                     }
-                },
-                plugins: { 
-                    legend: { display: false },
-                    tooltip: {
-                        callbacks: {
-                            title: function(context) { return stats[context[0].dataIndex].name; },
-                            label: function(context) {
-                                const s = stats[context.dataIndex];
-                                return [
-                                    `Посещено: ${s.attended}`,
-                                    `Уваж.: ${s.excused}`,
-                                    `Прогулы: ${s.missed}`,
-                                    `Процент: ${s.percent}%`
-                                ];
-                            }
-                        }
-                    }
-                }
+                });
+            } else {
+                row.addEventListener('mouseenter', (e) => {
+                    if (!isTouch) showTooltip(row, e, false);
+                });
+                row.addEventListener('mousemove', (e) => {
+                    if (!isTouch) moveTooltip(e);
+                });
+                row.addEventListener('mouseleave', () => {
+                    if (!isTouch) hideTooltip();
+                });
             }
         });
     }
 
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.rank-row')) {
+            hideTooltip();
+        }
+    });
+
+    // ===== 3. Система частиц для медалей =====
+    let pCanvas = null;
+    let pCtx = null;
+    let allParticles = [];
+    let allShockwaves = [];
+    let pRafId = null;
+    let pLastTime = 0;
+
+    const PARTICLE_CONFIG = {
+        1: {
+            count: 145,
+            colors: ['#fbbf24', '#f59e0b', '#fef08a', '#ffffff', '#fde047'],
+            speedMin: 8, speedMax: 24,
+            lifeMin: 1.6, lifeMax: 2.5,
+            gravity: 0.085, friction: 0.985,
+            sizeMin: 2, sizeMax: 5,
+            shockColor: '#fbbf24', shockRadius: 420, shockLife: 0.7
+        },
+        2: {
+            count: 80,
+            colors: ['#f8fafc', '#cbd5e1', '#94a3b8', '#38bdf8', '#e2e8f0'],
+            speedMin: 6, speedMax: 17,
+            lifeMin: 1.2, lifeMax: 1.8,
+            gravity: 0.07, friction: 0.985,
+            sizeMin: 1.5, sizeMax: 4,
+            shockColor: '#cbd5e1', shockRadius: 280, shockLife: 0.55
+        },
+        3: {
+            count: 42,
+            colors: ['#d97706', '#b45309', '#fdba74', '#fcd34d', '#fb923c'],
+            speedMin: 4, speedMax: 11,
+            lifeMin: 0.9, lifeMax: 1.3,
+            gravity: 0.06, friction: 0.98,
+            sizeMin: 1.5, sizeMax: 3.5,
+            shockColor: '#d97706', shockRadius: 180, shockLife: 0.45
+        }
+    };
+
+    function ensureParticleCanvas() {
+        if (pCanvas) return;
+        pCanvas = document.createElement('canvas');
+        pCanvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;';
+        document.body.appendChild(pCanvas);
+        pCtx = pCanvas.getContext('2d');
+        sizeParticleCanvas();
+        window.addEventListener('resize', sizeParticleCanvas);
+    }
+
+    function sizeParticleCanvas() {
+        if (!pCanvas || !pCtx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        pCanvas.width = window.innerWidth * dpr;
+        pCanvas.height = window.innerHeight * dpr;
+        pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawStarShape(ctx, cx, cy, spikes, outerR, innerR, rotation) {
+        let rot = -Math.PI / 2 + (rotation || 0);
+        const step = Math.PI / spikes;
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+            const r = i % 2 === 0 ? outerR : innerR;
+            const x = cx + Math.cos(rot) * r;
+            const y = cy + Math.sin(rot) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+            rot += step;
+        }
+        ctx.closePath();
+    }
+
+    function launchParticles(medalEl, rank) {
+        ensureParticleCanvas();
+        const cfg = PARTICLE_CONFIG[rank];
+        if (!cfg) return;
+        
+        const rect = medalEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        
+        for (let i = 0; i < cfg.count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const spdFactor = Math.pow(Math.random(), 0.6);
+            const speed = cfg.speedMin + spdFactor * (cfg.speedMax - cfg.speedMin);
+            const life = cfg.lifeMin + Math.random() * (cfg.lifeMax - cfg.lifeMin);
+            
+            const roll = Math.random();
+            let type;
+            if (roll < 0.45) type = 'circle';
+            else if (roll < 0.72) type = 'spark';
+            else if (roll < 0.88) type = 'star';
+            else type = 'confetti';
+            
+            allParticles.push({
+                x: cx, y: cy,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                size: cfg.sizeMin + Math.random() * (cfg.sizeMax - cfg.sizeMin),
+                color: cfg.colors[(Math.random() * cfg.colors.length) | 0],
+                life: life, maxLife: life,
+                type,
+                rotation: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 0.25,
+                twinklePhase: Math.random() * Math.PI * 2,
+                gravity: cfg.gravity,
+                friction: cfg.friction
+            });
+        }
+        
+        if (allParticles.length > 600) {
+            allParticles.splice(0, allParticles.length - 600);
+        }
+        
+        allShockwaves.push({
+            x: cx, y: cy,
+            radius: 0,
+            maxRadius: cfg.shockRadius,
+            life: cfg.shockLife,
+            maxLife: cfg.shockLife,
+            color: cfg.shockColor
+        });
+        
+        if (!pRafId) {
+            pLastTime = performance.now();
+            pRafId = requestAnimationFrame(animateParticles);
+        }
+    }
+
+    function animateParticles(now) {
+        if (!pCtx) { pRafId = null; return; }
+        
+        let dt = (now - pLastTime) / 1000;
+        if (dt > 0.05) dt = 0.05;
+        pLastTime = now;
+        
+        const frameMult = dt * 60;
+        const H = window.innerHeight;
+        
+        pCtx.save();
+        pCtx.setTransform(1, 0, 0, 1, 0, 0);
+        pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+        pCtx.restore();
+        
+        pCtx.globalCompositeOperation = 'lighter';
+        
+        for (let i = allShockwaves.length - 1; i >= 0; i--) {
+            const sw = allShockwaves[i];
+            sw.life -= dt;
+            if (sw.life <= 0) {
+                allShockwaves.splice(i, 1);
+                continue;
+            }
+            const progress = 1 - sw.life / sw.maxLife;
+            const radius = sw.maxRadius * Math.sqrt(progress);
+            const alpha = (sw.life / sw.maxLife) * 0.7;
+            
+            pCtx.beginPath();
+            pCtx.arc(sw.x, sw.y, radius, 0, Math.PI * 2);
+            pCtx.strokeStyle = sw.color;
+            pCtx.globalAlpha = alpha;
+            pCtx.lineWidth = 3 * (1 - progress) + 1.5;
+            pCtx.stroke();
+            
+            if (radius > 10) {
+                pCtx.beginPath();
+                pCtx.arc(sw.x, sw.y, radius * 0.75, 0, Math.PI * 2);
+                pCtx.strokeStyle = sw.color;
+                pCtx.globalAlpha = alpha * 0.4;
+                pCtx.lineWidth = 1.5;
+                pCtx.stroke();
+            }
+        }
+        
+        for (let i = allParticles.length - 1; i >= 0; i--) {
+            const p = allParticles[i];
+            
+            p.life -= dt;
+            if (p.life <= 0) {
+                allParticles.splice(i, 1);
+                continue;
+            }
+            
+            p.vy += p.gravity * frameMult;
+            const fricMul = Math.pow(p.friction, frameMult);
+            p.vx *= fricMul;
+            p.vy *= fricMul;
+            p.x += p.vx * frameMult;
+            p.y += p.vy * frameMult;
+            p.rotation += p.rotSpeed * frameMult;
+            
+            if (p.y > H + 80) {
+                allParticles.splice(i, 1);
+                continue;
+            }
+            
+            const lifeRatio = p.life / p.maxLife;
+            const alpha = Math.pow(lifeRatio, 0.8);
+            const twinkle = 0.85 + 0.15 * Math.sin(p.twinklePhase + now * 0.008);
+            const finalAlpha = Math.max(0, alpha * twinkle);
+            
+            if (finalAlpha < 0.02) continue;
+            
+            if (p.type === 'circle') {
+                pCtx.globalAlpha = finalAlpha * 0.35;
+                pCtx.fillStyle = p.color;
+                pCtx.beginPath();
+                pCtx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
+                pCtx.fill();
+                
+                pCtx.globalAlpha = finalAlpha;
+                pCtx.beginPath();
+                pCtx.arc(p.x, p.y, p.size * 0.8, 0, Math.PI * 2);
+                pCtx.fill();
+            } else if (p.type === 'spark') {
+                pCtx.globalAlpha = finalAlpha;
+                pCtx.strokeStyle = p.color;
+                pCtx.lineWidth = Math.max(1, p.size * 0.6);
+                pCtx.lineCap = 'round';
+                pCtx.beginPath();
+                pCtx.moveTo(p.x, p.y);
+                pCtx.lineTo(p.x - p.vx * frameMult * 2.5, p.y - p.vy * frameMult * 2.5);
+                pCtx.stroke();
+            } else if (p.type === 'star') {
+                pCtx.globalAlpha = finalAlpha;
+                pCtx.fillStyle = p.color;
+                drawStarShape(pCtx, p.x, p.y, 5, p.size * 1.6, p.size * 0.5, p.rotation);
+                pCtx.fill();
+            } else if (p.type === 'confetti') {
+                pCtx.globalAlpha = finalAlpha;
+                pCtx.save();
+                pCtx.translate(p.x, p.y);
+                pCtx.rotate(p.rotation);
+                pCtx.fillStyle = p.color;
+                pCtx.fillRect(-p.size * 1.6, -p.size * 0.35, p.size * 3.2, p.size * 0.7);
+                pCtx.restore();
+            }
+        }
+        
+        pCtx.globalAlpha = 1;
+        pCtx.globalCompositeOperation = 'source-over';
+        
+        if (allParticles.length > 0 || allShockwaves.length > 0) {
+            pRafId = requestAnimationFrame(animateParticles);
+        } else {
+            pRafId = null;
+            pCtx.save();
+            pCtx.setTransform(1, 0, 0, 1, 0, 0);
+            pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+            pCtx.restore();
+        }
+    }
+
+    // ===== 4. Ударная волна-линза для 1-го места =====
+    let shockwaveRafId = null;
+    let shakeRafId = null;
+
+    // Проверка поддержки backdrop-filter
+    function supportsBackdropFilter() {
+        return CSS.supports('backdrop-filter', 'blur(1px)') ||
+               CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
+    }
+
+    function launchShockwave(medalEl) {
+        const rect = medalEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = Math.hypot(window.innerWidth, window.innerHeight) * 1.15;
+        const duration = 950;
+
+        const hasBackdrop = supportsBackdropFilter();
+
+        const wave = document.createElement('div');
+        wave.className = 'shockwave-lens' + (hasBackdrop ? '' : ' no-backdrop');
+        wave.style.left = cx + 'px';
+        wave.style.top = cy + 'px';
+        document.body.appendChild(wave);
+
+        // Микро-тряска страницы
+        const body = document.body;
+        const origTransform = body.style.transform;
+        const shakeStart = performance.now();
+        const shakeDuration = 260;
+
+        if (shakeRafId) cancelAnimationFrame(shakeRafId);
+        function shakeLoop(now) {
+            const t = (now - shakeStart) / shakeDuration;
+            if (t >= 1) {
+                body.style.transform = origTransform;
+                shakeRafId = null;
+                return;
+            }
+            const intensity = 3 * Math.pow(1 - t, 1.5);
+            const dx = (Math.random() - 0.5) * 2 * intensity;
+            const dy = (Math.random() - 0.5) * 2 * intensity;
+            body.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
+            shakeRafId = requestAnimationFrame(shakeLoop);
+        }
+        shakeRafId = requestAnimationFrame(shakeLoop);
+
+        // Анимация волны
+        if (shockwaveRafId) cancelAnimationFrame(shockwaveRafId);
+        const waveStart = performance.now();
+        function frame(now) {
+            const t = Math.min((now - waveStart) / duration, 1);
+            const eased = 1 - Math.pow(1 - t, 3);
+            const r = maxR * eased;
+
+            wave.style.width = (r * 2) + 'px';
+            wave.style.height = (r * 2) + 'px';
+            wave.style.opacity = String(Math.max(0, 1 - Math.pow(t, 1.4)));
+
+            const blurPx = (5 * (1 - t * 0.7)).toFixed(2);
+            const brightV = (1 + 0.55 * (1 - t)).toFixed(2);
+            const satV = (1 + 0.5 * (1 - t)).toFixed(2);
+            const hueDeg = (25 * (1 - t)).toFixed(1);
+
+            if (hasBackdrop) {
+                const bf = `blur(${blurPx}px) brightness(${brightV}) saturate(${satV}) hue-rotate(${hueDeg}deg)`;
+                wave.style.backdropFilter = bf;
+                wave.style.webkitBackdropFilter = bf;
+            }
+
+            const borderW = (2 + 3 * (1 - t)).toFixed(1);
+            wave.style.borderWidth = borderW + 'px';
+            wave.style.borderColor = `rgba(251, 191, 36, ${(0.9 * (1 - t * 0.7)).toFixed(2)})`;
+            wave.style.boxShadow = 
+                `0 0 ${(30 * (1 - t) + 8).toFixed(0)}px ${(8 * (1 - t) + 2).toFixed(0)}px rgba(251, 191, 36, ${(0.75 * (1 - t)).toFixed(2)}), ` +
+                `0 0 ${(80 * (1 - t) + 15).toFixed(0)}px ${(20 * (1 - t) + 5).toFixed(0)}px rgba(251, 191, 36, ${(0.35 * (1 - t)).toFixed(2)}), ` +
+                `inset 0 0 ${(20 * (1 - t) + 4).toFixed(0)}px ${(4 * (1 - t) + 1).toFixed(0)}px rgba(255, 255, 255, ${(0.5 * (1 - t)).toFixed(2)})`;
+
+            if (t < 1) {
+                shockwaveRafId = requestAnimationFrame(frame);
+            } else {
+                wave.remove();
+                shockwaveRafId = null;
+            }
+        }
+        shockwaveRafId = requestAnimationFrame(frame);
+    }
+
+    function triggerMedalAnimation(medalEl, rank) {
+        const cls = rank === 1 ? 'burst-gold' : rank === 2 ? 'burst-silver' : 'burst-bronze';
+        medalEl.classList.remove('burst-gold', 'burst-silver', 'burst-bronze');
+        void medalEl.offsetWidth;
+        medalEl.classList.add(cls);
+        setTimeout(() => medalEl.classList.remove(cls), 650);
+    }
+
+    function attachMedalBurst() {
+        document.querySelectorAll('.medal-wrapper').forEach(wrapper => {
+            if (wrapper.classList.contains('empty')) return;
+            wrapper.addEventListener('click', (e) => {
+                e.stopPropagation();
+                let rank = 0;
+                if (wrapper.classList.contains('gold')) rank = 1;
+                else if (wrapper.classList.contains('silver')) rank = 2;
+                else if (wrapper.classList.contains('bronze')) rank = 3;
+                if (rank === 0) return;
+
+                triggerMedalAnimation(wrapper, rank);
+                launchParticles(wrapper, rank);
+
+                // Ударная волна только для 1-го места
+                if (rank === 1) {
+                    launchShockwave(wrapper);
+                }
+            });
+        });
+    }
+
+    // ===== 5. Статистика студента =====
     function toggleDropdown() {
         document.getElementById('customSelect').classList.toggle('open');
     }
@@ -568,7 +1188,6 @@
         renderIndividualStats();
     }
 
-    // ===== 3. Статистика студента (4 показателя + честный процент) =====
     function renderIndividualStats() {
         const student = currentSelectedStudent;
         if (!student) return;
@@ -603,7 +1222,6 @@
             }
         });
 
-        // Честный процент
         const percent = totalActualLessons > 0 ? Math.round((totalAttended / totalActualLessons) * 100) : 100;
 
         document.getElementById('indAttended').innerText = totalAttended;
@@ -668,5 +1286,113 @@
     // Запуск
     updateDashboard();
 </script>
+<style>
+  [class*="shockwave"], [id*="shockwave"] {
+    display: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
+  }
+</style>
+<script>
+(function() {
+  const swCanvas = document.createElement('canvas');
+  swCanvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10001;';
+  document.body.appendChild(swCanvas);
+  const swCtx = swCanvas.getContext('2d');
+  let waves = [];
+  let swAnimId = null;
+
+  function resizeSw() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    swCanvas.width = window.innerWidth * dpr;
+    swCanvas.height = window.innerHeight * dpr;
+    swCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeSw);
+  resizeSw();
+
+  function triggerCleanShockwave(x, y) {
+    const maxR = Math.hypot(window.innerWidth, window.innerHeight) * 1.05;
+    const now = performance.now();
+    waves.push(
+      { x, y, start: now, duration: 750, maxR, width: 48, alpha: 0.75, color: '254, 240, 138' },
+      { x, y, start: now + 90, duration: 850, maxR: maxR * 0.9, width: 26, alpha: 0.5, color: '251, 191, 36' }
+    );
+
+    const shakeStart = now;
+    function shakeStep(t) {
+      const elapsed = t - shakeStart;
+      if (elapsed < 220) {
+        const power = (1 - elapsed / 220) * 4;
+        const dx = (Math.random() - 0.5) * 2 * power;
+        const dy = (Math.random() - 0.5) * 2 * power;
+        document.body.style.transform = `translate(${dx}px, ${dy}px)`;
+        requestAnimationFrame(shakeStep);
+      } else {
+        document.body.style.transform = '';
+      }
+    }
+    requestAnimationFrame(shakeStep);
+
+    if (!swAnimId) renderWaves();
+  }
+
+  function renderWaves() {
+    const now = performance.now();
+    swCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    waves = waves.filter(w => {
+      const elapsed = now - w.start;
+      if (elapsed < 0) return true;
+      const p = elapsed / w.duration;
+      if (p >= 1) return false;
+
+      const ease = 1 - Math.pow(1 - p, 3);
+      const r = ease * w.maxR;
+      const currentAlpha = w.alpha * Math.pow(1 - p, 1.6);
+      const lineW = w.width * (1 - p * 0.65);
+
+      const grad = swCtx.createRadialGradient(w.x, w.y, Math.max(0, r - lineW), w.x, w.y, r + lineW * 0.5);
+      grad.addColorStop(0, `rgba(${w.color}, 0)`);
+      grad.addColorStop(0.55, `rgba(${w.color}, ${currentAlpha * 0.45})`);
+      grad.addColorStop(0.82, `rgba(255, 255, 255, ${currentAlpha})`);
+      grad.addColorStop(1, `rgba(${w.color}, 0)`);
+
+      swCtx.beginPath();
+      swCtx.arc(w.x, w.y, r, 0, Math.PI * 2);
+      swCtx.strokeStyle = grad;
+      swCtx.lineWidth = lineW;
+      swCtx.stroke();
+
+      return true;
+    });
+
+    if (waves.length > 0) {
+      swAnimId = requestAnimationFrame(renderWaves);
+    } else {
+      swAnimId = null;
+      swCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    }
+  }
+
+  document.addEventListener('click', function(e) {
+    const target = e.target.closest('[data-rank="1"], .rank-1, .medal-1, .gold, [class*="medal"], [class*="badge"]');
+    if (!target) return;
+    const row = target.closest('[class*="row"], [class*="item"], li, tr') || target;
+    const text = (target.textContent + ' ' + (target.getAttribute('title') || '') + ' ' + (target.dataset.rank || '')).trim();
+    const isFirst = target.dataset.rank === '1' ||
+                    target.classList.contains('rank-1') ||
+                    target.classList.contains('medal-1') ||
+                    target.classList.contains('gold') ||
+                    /(^|\D)1(\s*место|$)/i.test(text);
+
+    if (isFirst && row.closest('[class*="rank"], [class*="rating"], [id*="rank"], [id*="rating"]')) {
+      const rect = target.getBoundingClientRect();
+      triggerCleanShockwave(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    }
+  }, true);
+})();
+</script>
+
 </body>
 </html>
