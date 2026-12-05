@@ -3,7 +3,7 @@ OHHHH, this site is used only by my group!
 
 This site helps class and group leaders in school or college.
 
-👉 **[Открыть журнал (Live Site)]([https://github.io](https://alexey228188.github.io/Ohh-My-Group/ ))**
+👉 **[Открыть журнал (Live Site)]([https://github.io](https://alexey228188.github.io/Ohh-My-Group/)**
 
 Features:
 1. Track who came to class and who skipped
