@@ -158,32 +158,6 @@
             100% { transform: scale(1) rotate(0deg); filter: none; }
         }
 
-        /* ===== Ударная волна-линза (только 1 место) ===== */
-        .shockwave-lens {
-            position: fixed;
-            pointer-events: none;
-            z-index: 9998;
-            border-radius: 50%;
-            transform: translate(-50%, -50%);
-            width: 40px;
-            height: 40px;
-            border: 2px solid rgba(251, 191, 36, 0.9);
-            box-shadow: 
-                0 0 30px 8px rgba(251, 191, 36, 0.75),
-                0 0 80px 20px rgba(251, 191, 36, 0.35),
-                inset 0 0 20px 4px rgba(255, 255, 255, 0.5);
-            -webkit-mask-image: radial-gradient(circle at center, transparent 86%, #000 92%, #000 100%);
-            mask-image: radial-gradient(circle at center, transparent 86%, #000 92%, #000 100%);
-            -webkit-backdrop-filter: blur(4px) brightness(1.4) saturate(1.35) hue-rotate(15deg);
-            backdrop-filter: blur(4px) brightness(1.4) saturate(1.35) hue-rotate(15deg);
-            will-change: width, height, opacity;
-        }
-        .shockwave-lens.no-backdrop {
-            -webkit-backdrop-filter: none;
-            backdrop-filter: none;
-            background: radial-gradient(circle at center, transparent 86%, rgba(251, 191, 36, 0.12) 92%, transparent 100%);
-        }
-
         .rank-name {
             width: 85px;
             font-size: 12px;
@@ -912,6 +886,7 @@
         const frameMult = dt * 60;
         const H = window.innerHeight;
         
+        // Очистка холста (в device-pixels, чтобы точно покрыть всё)
         pCtx.save();
         pCtx.setTransform(1, 0, 0, 1, 0, 0);
         pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
@@ -919,6 +894,7 @@
         
         pCtx.globalCompositeOperation = 'lighter';
         
+        // Ударные волны
         for (let i = allShockwaves.length - 1; i >= 0; i--) {
             const sw = allShockwaves[i];
             sw.life -= dt;
@@ -947,6 +923,7 @@
             }
         }
         
+        // Частицы
         for (let i = allParticles.length - 1; i >= 0; i--) {
             const p = allParticles[i];
             
@@ -956,6 +933,7 @@
                 continue;
             }
             
+            // Физика
             p.vy += p.gravity * frameMult;
             const fricMul = Math.pow(p.friction, frameMult);
             p.vx *= fricMul;
@@ -1026,98 +1004,10 @@
         }
     }
 
-    // ===== 4. Ударная волна-линза для 1-го места =====
-    let shockwaveRafId = null;
-    let shakeRafId = null;
-
-    // Проверка поддержки backdrop-filter
-    function supportsBackdropFilter() {
-        return CSS.supports('backdrop-filter', 'blur(1px)') ||
-               CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
-    }
-
-    function launchShockwave(medalEl) {
-        const rect = medalEl.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const maxR = Math.hypot(window.innerWidth, window.innerHeight) * 1.15;
-        const duration = 950;
-
-        const hasBackdrop = supportsBackdropFilter();
-
-        const wave = document.createElement('div');
-        wave.className = 'shockwave-lens' + (hasBackdrop ? '' : ' no-backdrop');
-        wave.style.left = cx + 'px';
-        wave.style.top = cy + 'px';
-        document.body.appendChild(wave);
-
-        // Микро-тряска страницы
-        const body = document.body;
-        const origTransform = body.style.transform;
-        const shakeStart = performance.now();
-        const shakeDuration = 260;
-
-        if (shakeRafId) cancelAnimationFrame(shakeRafId);
-        function shakeLoop(now) {
-            const t = (now - shakeStart) / shakeDuration;
-            if (t >= 1) {
-                body.style.transform = origTransform;
-                shakeRafId = null;
-                return;
-            }
-            const intensity = 3 * Math.pow(1 - t, 1.5);
-            const dx = (Math.random() - 0.5) * 2 * intensity;
-            const dy = (Math.random() - 0.5) * 2 * intensity;
-            body.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
-            shakeRafId = requestAnimationFrame(shakeLoop);
-        }
-        shakeRafId = requestAnimationFrame(shakeLoop);
-
-        // Анимация волны
-        if (shockwaveRafId) cancelAnimationFrame(shockwaveRafId);
-        const waveStart = performance.now();
-        function frame(now) {
-            const t = Math.min((now - waveStart) / duration, 1);
-            const eased = 1 - Math.pow(1 - t, 3);
-            const r = maxR * eased;
-
-            wave.style.width = (r * 2) + 'px';
-            wave.style.height = (r * 2) + 'px';
-            wave.style.opacity = String(Math.max(0, 1 - Math.pow(t, 1.4)));
-
-            const blurPx = (5 * (1 - t * 0.7)).toFixed(2);
-            const brightV = (1 + 0.55 * (1 - t)).toFixed(2);
-            const satV = (1 + 0.5 * (1 - t)).toFixed(2);
-            const hueDeg = (25 * (1 - t)).toFixed(1);
-
-            if (hasBackdrop) {
-                const bf = `blur(${blurPx}px) brightness(${brightV}) saturate(${satV}) hue-rotate(${hueDeg}deg)`;
-                wave.style.backdropFilter = bf;
-                wave.style.webkitBackdropFilter = bf;
-            }
-
-            const borderW = (2 + 3 * (1 - t)).toFixed(1);
-            wave.style.borderWidth = borderW + 'px';
-            wave.style.borderColor = `rgba(251, 191, 36, ${(0.9 * (1 - t * 0.7)).toFixed(2)})`;
-            wave.style.boxShadow = 
-                `0 0 ${(30 * (1 - t) + 8).toFixed(0)}px ${(8 * (1 - t) + 2).toFixed(0)}px rgba(251, 191, 36, ${(0.75 * (1 - t)).toFixed(2)}), ` +
-                `0 0 ${(80 * (1 - t) + 15).toFixed(0)}px ${(20 * (1 - t) + 5).toFixed(0)}px rgba(251, 191, 36, ${(0.35 * (1 - t)).toFixed(2)}), ` +
-                `inset 0 0 ${(20 * (1 - t) + 4).toFixed(0)}px ${(4 * (1 - t) + 1).toFixed(0)}px rgba(255, 255, 255, ${(0.5 * (1 - t)).toFixed(2)})`;
-
-            if (t < 1) {
-                shockwaveRafId = requestAnimationFrame(frame);
-            } else {
-                wave.remove();
-                shockwaveRafId = null;
-            }
-        }
-        shockwaveRafId = requestAnimationFrame(frame);
-    }
-
     function triggerMedalAnimation(medalEl, rank) {
         const cls = rank === 1 ? 'burst-gold' : rank === 2 ? 'burst-silver' : 'burst-bronze';
         medalEl.classList.remove('burst-gold', 'burst-silver', 'burst-bronze');
-        void medalEl.offsetWidth;
+        void medalEl.offsetWidth; // restart animation
         medalEl.classList.add(cls);
         setTimeout(() => medalEl.classList.remove(cls), 650);
     }
@@ -1132,19 +1022,14 @@
                 else if (wrapper.classList.contains('silver')) rank = 2;
                 else if (wrapper.classList.contains('bronze')) rank = 3;
                 if (rank === 0) return;
-
+                
                 triggerMedalAnimation(wrapper, rank);
                 launchParticles(wrapper, rank);
-
-                // Ударная волна только для 1-го места
-                if (rank === 1) {
-                    launchShockwave(wrapper);
-                }
             });
         });
     }
 
-    // ===== 5. Статистика студента =====
+    // ===== 4. Статистика студента =====
     function toggleDropdown() {
         document.getElementById('customSelect').classList.toggle('open');
     }
@@ -1286,112 +1171,6 @@
     // Запуск
     updateDashboard();
 </script>
-<style>
-  [class*="shockwave"], [id*="shockwave"] {
-    display: none !important;
-    backdrop-filter: none !important;
-    filter: none !important;
-  }
-</style>
-<script>
-(function() {
-  const swCanvas = document.createElement('canvas');
-  swCanvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10001;';
-  document.body.appendChild(swCanvas);
-  const swCtx = swCanvas.getContext('2d');
-  let waves = [];
-  let swAnimId = null;
-
-  function resizeSw() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    swCanvas.width = window.innerWidth * dpr;
-    swCanvas.height = window.innerHeight * dpr;
-    swCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  window.addEventListener('resize', resizeSw);
-  resizeSw();
-
-  function triggerCleanShockwave(x, y) {
-    const maxR = Math.hypot(window.innerWidth, window.innerHeight) * 1.05;
-    const now = performance.now();
-    waves.push(
-      { x, y, start: now, duration: 750, maxR, width: 48, alpha: 0.75, color: '254, 240, 138' },
-      { x, y, start: now + 90, duration: 850, maxR: maxR * 0.9, width: 26, alpha: 0.5, color: '251, 191, 36' }
-    );
-
-    const shakeStart = now;
-    function shakeStep(t) {
-      const elapsed = t - shakeStart;
-      if (elapsed < 220) {
-        const power = (1 - elapsed / 220) * 4;
-        const dx = (Math.random() - 0.5) * 2 * power;
-        const dy = (Math.random() - 0.5) * 2 * power;
-        document.body.style.transform = `translate(${dx}px, ${dy}px)`;
-        requestAnimationFrame(shakeStep);
-      } else {
-        document.body.style.transform = '';
-      }
-    }
-    requestAnimationFrame(shakeStep);
-
-    if (!swAnimId) renderWaves();
-  }
-
-  function renderWaves() {
-    const now = performance.now();
-    swCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-    waves = waves.filter(w => {
-      const elapsed = now - w.start;
-      if (elapsed < 0) return true;
-      const p = elapsed / w.duration;
-      if (p >= 1) return false;
-
-      const ease = 1 - Math.pow(1 - p, 3);
-      const r = ease * w.maxR;
-      const currentAlpha = w.alpha * Math.pow(1 - p, 1.6);
-      const lineW = w.width * (1 - p * 0.65);
-
-      const grad = swCtx.createRadialGradient(w.x, w.y, Math.max(0, r - lineW), w.x, w.y, r + lineW * 0.5);
-      grad.addColorStop(0, `rgba(${w.color}, 0)`);
-      grad.addColorStop(0.55, `rgba(${w.color}, ${currentAlpha * 0.45})`);
-      grad.addColorStop(0.82, `rgba(255, 255, 255, ${currentAlpha})`);
-      grad.addColorStop(1, `rgba(${w.color}, 0)`);
-
-      swCtx.beginPath();
-      swCtx.arc(w.x, w.y, r, 0, Math.PI * 2);
-      swCtx.strokeStyle = grad;
-      swCtx.lineWidth = lineW;
-      swCtx.stroke();
-
-      return true;
-    });
-
-    if (waves.length > 0) {
-      swAnimId = requestAnimationFrame(renderWaves);
-    } else {
-      swAnimId = null;
-      swCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    }
-  }
-
-  document.addEventListener('click', function(e) {
-    const target = e.target.closest('[data-rank="1"], .rank-1, .medal-1, .gold, [class*="medal"], [class*="badge"]');
-    if (!target) return;
-    const row = target.closest('[class*="row"], [class*="item"], li, tr') || target;
-    const text = (target.textContent + ' ' + (target.getAttribute('title') || '') + ' ' + (target.dataset.rank || '')).trim();
-    const isFirst = target.dataset.rank === '1' ||
-                    target.classList.contains('rank-1') ||
-                    target.classList.contains('medal-1') ||
-                    target.classList.contains('gold') ||
-                    /(^|\D)1(\s*место|$)/i.test(text);
-
-    if (isFirst && row.closest('[class*="rank"], [class*="rating"], [id*="rank"], [id*="rating"]')) {
-      const rect = target.getBoundingClientRect();
-      triggerCleanShockwave(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    }
-  }, true);
-})();
 </script>
 <style>
   /* Выравниваем все строки по единой жёсткой сетке: [левая зона 155px] [полоса] [процент] */
@@ -1458,6 +1237,5 @@
   setTimeout(formatRatingNames, 100);
   document.addEventListener('click', () => setTimeout(formatRatingNames, 50));
 </script>
-
 </body>
 </html>
