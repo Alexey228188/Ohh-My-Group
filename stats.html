@@ -1393,6 +1393,71 @@
   }, true);
 })();
 </script>
+<style>
+  /* Выравниваем все строки по единой жёсткой сетке: [левая зона 155px] [полоса] [процент] */
+  [class*="rating"] [class*="row"],
+  [class*="rank"] [class*="row"],
+  [class*="rating"] [class*="item"],
+  [class*="rank"] [class*="item"] {
+    display: grid !important;
+    grid-template-columns: 52px 108px 1fr 44px !important;
+    align-items: center !important;
+    column-gap: 8px !important;
+  }
+
+  /* Если в строке НЕТ медали — объединяем первые две колонки (52px + 108px) для имени */
+  [class*="row"]:not(:has(svg)) [class*="name"],
+  [class*="item"]:not(:has(svg)) [class*="name"] {
+    grid-column: 1 / 3 !important;
+    justify-self: start !important;
+    text-align: left !important;
+    margin-left: 0 !important;
+    padding-left: 0 !important;
+    font-size: 14.5px !important;
+    width: 100% !important;
+    max-width: 168px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* Убираем пустую заглушку медали, чтобы она не занимала 1-ю колонку */
+  [class*="row"]:not(:has(svg)) > *:not([class*="name"]):not([class*="bar"]):not([class*="track"]):not([class*="progress"]):not([class*="percent"]):not([class*="val"]) {
+    display: none !important;
+  }
+
+  /* Жёстко ставим полосу в 3-ю колонку, а процент в 4-ю у ВСЕХ строк */
+  [class*="row"] > div:has(> div),
+  [class*="track"],
+  [class*="bar-bg"],
+  [class*="progress"] {
+    grid-column: 3 / 4 !important;
+  }
+
+  [class*="percent"],
+  [class*="val"],
+  [class*="row"] > span:last-child,
+  [class*="row"] > div:last-child {
+    grid-column: 4 / 5 !important;
+    text-align: right !important;
+  }
+</style>
+
+<script>
+  // Приводим все имена в рейтинге к единому виду "Фамилия И."
+  function formatRatingNames() {
+    document.querySelectorAll('[class*="rating"] [class*="name"], [class*="rank"] [class*="name"]').forEach(el => {
+      const full = (el.getAttribute('title') || el.textContent || '').trim();
+      if (!full || full.includes('...')) return;
+      const parts = full.split(/\s+/);
+      if (parts.length >= 2) {
+        el.textContent = `${parts[0]} ${parts[1][0].toUpperCase()}.`;
+      }
+    });
+  }
+  setTimeout(formatRatingNames, 100);
+  document.addEventListener('click', () => setTimeout(formatRatingNames, 50));
+</script>
 
 </body>
 </html>
