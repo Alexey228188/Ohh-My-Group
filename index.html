@@ -218,6 +218,28 @@
         .btn-clear { background: transparent; color: var(--red); border: 1px solid var(--red); padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer; }
 
         svg { flex-shrink: 0; }
+
+        /* ===== Единая стилизация скроллбаров ===== */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+
+        /* Firefox */
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) var(--bg);
+        }
     </style>
 </head>
 <body>
@@ -525,7 +547,6 @@
         save();
     }
 
-    // Модалка уважительной причины
     function openExcusedModal(index) {
         currentExcusedStudentIndex = index;
         const student = students[index];
@@ -823,9 +844,7 @@
     // ===== Перенос данных =====
     function openTransferModal() {
         document.getElementById('importTextarea').value = '';
-        // Сброс режима экспорта на "За всё время"
         document.querySelector('input[name="exportMode"][value="full"]').checked = true;
-        // Установка текущей даты в поля
         const key = getDateKey(currentDate);
         document.getElementById('exportDayInput').value = key;
         document.getElementById('exportRangeFrom').value = key;
@@ -877,7 +896,6 @@
             let cleanHolidays = [];
 
             if (!datesToExport) {
-                // Полный экспорт
                 for (let date in attendance) {
                     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
                     const dayData = {};
@@ -896,7 +914,6 @@
                 }
                 cleanHolidays = holidays.slice();
             } else {
-                // Частичный экспорт
                 datesToExport.forEach(date => {
                     if (attendance[date]) {
                         const dayData = {};
@@ -1009,16 +1026,13 @@
                 const incomingExcused = data.e || {};
                 const targetDates = data.dates;
 
-                // Добавляем новых студентов в конец
                 incomingStudents.forEach(name => {
                     if (!students.includes(name)) {
                         students.push(name);
                     }
                 });
 
-                // Слияние данных за указанные даты
                 targetDates.forEach(date => {
-                    // Attendance: заменяем полностью за эту дату
                     if (incomingAttendance[date]) {
                         const newDay = {};
                         for (let idxStr in incomingAttendance[date]) {
@@ -1033,14 +1047,12 @@
                         delete attendance[date];
                     }
 
-                    // Excused: заменяем за эту дату
                     if (incomingExcused[date]) {
                         excused[date] = incomingExcused[date];
                     } else {
                         delete excused[date];
                     }
 
-                    // Holidays: обновляем наличие
                     const isHolidayIncoming = incomingHolidays.includes(date);
                     const idx = holidays.indexOf(date);
                     if (isHolidayIncoming && idx === -1) holidays.push(date);
