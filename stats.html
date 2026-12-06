@@ -79,10 +79,23 @@
             overflow-x: hidden; 
             padding-right: 4px; 
             border-radius: 8px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) var(--bg);
         }
-        .rating-scroll-wrapper::-webkit-scrollbar { width: 6px; }
-        .rating-scroll-wrapper::-webkit-scrollbar-track { background: var(--card); }
-        .rating-scroll-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        .rating-scroll-wrapper::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .rating-scroll-wrapper::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+        .rating-scroll-wrapper::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 999px;
+        }
+        .rating-scroll-wrapper::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
 
         .ranking-list { display: flex; flex-direction: column; gap: 2px; }
 
@@ -158,6 +171,32 @@
             100% { transform: scale(1) rotate(0deg); filter: none; }
         }
 
+        /* ===== Ударная волна-линза (только 1 место) ===== */
+        .shockwave-lens {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9998;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border: 2px solid rgba(251, 191, 36, 0.9);
+            box-shadow: 
+                0 0 30px 8px rgba(251, 191, 36, 0.75),
+                0 0 80px 20px rgba(251, 191, 36, 0.35),
+                inset 0 0 20px 4px rgba(255, 255, 255, 0.5);
+            -webkit-mask-image: radial-gradient(circle at center, transparent 86%, #000 92%, #000 100%);
+            mask-image: radial-gradient(circle at center, transparent 86%, #000 92%, #000 100%);
+            -webkit-backdrop-filter: blur(4px) brightness(1.4) saturate(1.35) hue-rotate(15deg);
+            backdrop-filter: blur(4px) brightness(1.4) saturate(1.35) hue-rotate(15deg);
+            will-change: width, height, opacity;
+        }
+        .shockwave-lens.no-backdrop {
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+            background: radial-gradient(circle at center, transparent 86%, rgba(251, 191, 36, 0.12) 92%, transparent 100%);
+        }
+
         .rank-name {
             width: 85px;
             font-size: 12px;
@@ -223,6 +262,28 @@
 
         .empty-state { display: none; text-align: center; padding: 40px 20px; background: var(--card); border-radius: 16px; border: 1px solid var(--border); color: var(--muted); font-size: 16px; }
         svg { flex-shrink: 0; }
+
+        /* ===== Единая стилизация скроллбаров ===== */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+
+        /* Firefox */
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) var(--bg);
+        }
     </style>
 </head>
 <body>
@@ -886,7 +947,6 @@
         const frameMult = dt * 60;
         const H = window.innerHeight;
         
-        // Очистка холста (в device-pixels, чтобы точно покрыть всё)
         pCtx.save();
         pCtx.setTransform(1, 0, 0, 1, 0, 0);
         pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
@@ -894,7 +954,6 @@
         
         pCtx.globalCompositeOperation = 'lighter';
         
-        // Ударные волны
         for (let i = allShockwaves.length - 1; i >= 0; i--) {
             const sw = allShockwaves[i];
             sw.life -= dt;
@@ -923,7 +982,6 @@
             }
         }
         
-        // Частицы
         for (let i = allParticles.length - 1; i >= 0; i--) {
             const p = allParticles[i];
             
@@ -933,7 +991,6 @@
                 continue;
             }
             
-            // Физика
             p.vy += p.gravity * frameMult;
             const fricMul = Math.pow(p.friction, frameMult);
             p.vx *= fricMul;
@@ -1004,10 +1061,95 @@
         }
     }
 
+    // ===== 4. Ударная волна-линза для 1-го места =====
+    let shockwaveRafId = null;
+    let shakeRafId = null;
+
+    function supportsBackdropFilter() {
+        return CSS.supports('backdrop-filter', 'blur(1px)') ||
+               CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
+    }
+
+    function launchShockwave(medalEl) {
+        const rect = medalEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = Math.hypot(window.innerWidth, window.innerHeight) * 1.15;
+        const duration = 950;
+
+        const hasBackdrop = supportsBackdropFilter();
+
+        const wave = document.createElement('div');
+        wave.className = 'shockwave-lens' + (hasBackdrop ? '' : ' no-backdrop');
+        wave.style.left = cx + 'px';
+        wave.style.top = cy + 'px';
+        document.body.appendChild(wave);
+
+        const body = document.body;
+        const origTransform = body.style.transform;
+        const shakeStart = performance.now();
+        const shakeDuration = 260;
+
+        if (shakeRafId) cancelAnimationFrame(shakeRafId);
+        function shakeLoop(now) {
+            const t = (now - shakeStart) / shakeDuration;
+            if (t >= 1) {
+                body.style.transform = origTransform;
+                shakeRafId = null;
+                return;
+            }
+            const intensity = 3 * Math.pow(1 - t, 1.5);
+            const dx = (Math.random() - 0.5) * 2 * intensity;
+            const dy = (Math.random() - 0.5) * 2 * intensity;
+            body.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
+            shakeRafId = requestAnimationFrame(shakeLoop);
+        }
+        shakeRafId = requestAnimationFrame(shakeLoop);
+
+        if (shockwaveRafId) cancelAnimationFrame(shockwaveRafId);
+        const waveStart = performance.now();
+        function frame(now) {
+            const t = Math.min((now - waveStart) / duration, 1);
+            const eased = 1 - Math.pow(1 - t, 3);
+            const r = maxR * eased;
+
+            wave.style.width = (r * 2) + 'px';
+            wave.style.height = (r * 2) + 'px';
+            wave.style.opacity = String(Math.max(0, 1 - Math.pow(t, 1.4)));
+
+            const blurPx = (5 * (1 - t * 0.7)).toFixed(2);
+            const brightV = (1 + 0.55 * (1 - t)).toFixed(2);
+            const satV = (1 + 0.5 * (1 - t)).toFixed(2);
+            const hueDeg = (25 * (1 - t)).toFixed(1);
+
+            if (hasBackdrop) {
+                const bf = `blur(${blurPx}px) brightness(${brightV}) saturate(${satV}) hue-rotate(${hueDeg}deg)`;
+                wave.style.backdropFilter = bf;
+                wave.style.webkitBackdropFilter = bf;
+            }
+
+            const borderW = (2 + 3 * (1 - t)).toFixed(1);
+            wave.style.borderWidth = borderW + 'px';
+            wave.style.borderColor = `rgba(251, 191, 36, ${(0.9 * (1 - t * 0.7)).toFixed(2)})`;
+            wave.style.boxShadow = 
+                `0 0 ${(30 * (1 - t) + 8).toFixed(0)}px ${(8 * (1 - t) + 2).toFixed(0)}px rgba(251, 191, 36, ${(0.75 * (1 - t)).toFixed(2)}), ` +
+                `0 0 ${(80 * (1 - t) + 15).toFixed(0)}px ${(20 * (1 - t) + 5).toFixed(0)}px rgba(251, 191, 36, ${(0.35 * (1 - t)).toFixed(2)}), ` +
+                `inset 0 0 ${(20 * (1 - t) + 4).toFixed(0)}px ${(4 * (1 - t) + 1).toFixed(0)}px rgba(255, 255, 255, ${(0.5 * (1 - t)).toFixed(2)})`;
+
+            if (t < 1) {
+                shockwaveRafId = requestAnimationFrame(frame);
+            } else {
+                wave.remove();
+                shockwaveRafId = null;
+            }
+        }
+        shockwaveRafId = requestAnimationFrame(frame);
+    }
+
     function triggerMedalAnimation(medalEl, rank) {
         const cls = rank === 1 ? 'burst-gold' : rank === 2 ? 'burst-silver' : 'burst-bronze';
         medalEl.classList.remove('burst-gold', 'burst-silver', 'burst-bronze');
-        void medalEl.offsetWidth; // restart animation
+        void medalEl.offsetWidth;
         medalEl.classList.add(cls);
         setTimeout(() => medalEl.classList.remove(cls), 650);
     }
@@ -1022,14 +1164,18 @@
                 else if (wrapper.classList.contains('silver')) rank = 2;
                 else if (wrapper.classList.contains('bronze')) rank = 3;
                 if (rank === 0) return;
-                
+
                 triggerMedalAnimation(wrapper, rank);
                 launchParticles(wrapper, rank);
+
+                if (rank === 1) {
+                    launchShockwave(wrapper);
+                }
             });
         });
     }
 
-    // ===== 4. Статистика студента =====
+    // ===== 5. Статистика студента =====
     function toggleDropdown() {
         document.getElementById('customSelect').classList.toggle('open');
     }
@@ -1170,97 +1316,6 @@
 
     // Запуск
     updateDashboard();
-</script>
-</script>
-<style>
-  /* Применяем сетку СТРОГО внутри блока рейтинга (не трогая нижнюю статистику студента) */
-  .rating-card [class*="row"],
-  .rating-card [class*="item"],
-  #ratingList > div,
-  #rankList > div {
-    display: grid !important;
-    grid-template-columns: 52px 108px 1fr 44px !important;
-    align-items: center !important;
-    column-gap: 8px !important;
-  }
-
-  /* Если в строке рейтинга НЕТ медали — объединяем первые две колонки для имени */
-  .rating-card [class*="row"]:not(:has(svg)) [class*="name"],
-  .rating-card [class*="item"]:not(:has(svg)) [class*="name"],
-  #ratingList > div:not(:has(svg)) [class*="name"],
-  #rankList > div:not(:has(svg)) [class*="name"] {
-    grid-column: 1 / 3 !important;
-    justify-self: start !important;
-    text-align: left !important;
-    margin-left: 0 !important;
-    padding-left: 0 !important;
-    font-size: 14.5px !important;
-    width: 100% !important;
-    max-width: 168px !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-  }
-
-  /* Убираем пустую заглушку медали только в рейтинге */
-  .rating-card [class*="row"]:not(:has(svg)) > *:not([class*="name"]):not([class*="bar"]):not([class*="track"]):not([class*="progress"]):not([class*="percent"]):not([class*="val"]),
-  #ratingList > div:not(:has(svg)) > *:not([class*="name"]):not([class*="bar"]):not([class*="track"]):not([class*="progress"]):not([class*="percent"]):not([class*="val"]) {
-    display: none !important;
-  }
-
-  /* Ставим полосу в 3-ю колонку, а процент в 4-ю только в рейтинге */
-  .rating-card [class*="track"],
-  .rating-card [class*="bar-bg"],
-  .rating-card [class*="progress"],
-  #ratingList [class*="track"],
-  #ratingList [class*="progress"] {
-    grid-column: 3 / 4 !important;
-  }
-
-  .rating-card [class*="percent"],
-  .rating-card [class*="val"],
-  #ratingList [class*="percent"],
-  #ratingList [class*="val"] {
-    grid-column: 4 / 5 !important;
-    text-align: right !important;
-  }
-
-  /* Жёстко возвращаем центрирование цифр и подписей в нижних карточках «Статистика студента» */
-  .stat-grid > div,
-  [class*="stat-card"],
-  [class*="stat-box"],
-  [class*="kpi"] {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-    text-align: center !important;
-  }
-
-  .stat-grid > div > *,
-  [class*="stat-card"] > *,
-  [class*="stat-box"] > * {
-    text-align: center !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-  }
-</style>
-
-
-<script>
-  // Приводим все имена в рейтинге к единому виду "Фамилия И."
-  function formatRatingNames() {
-    document.querySelectorAll('[class*="rating"] [class*="name"], [class*="rank"] [class*="name"]').forEach(el => {
-      const full = (el.getAttribute('title') || el.textContent || '').trim();
-      if (!full || full.includes('...')) return;
-      const parts = full.split(/\s+/);
-      if (parts.length >= 2) {
-        el.textContent = `${parts[0]} ${parts[1][0].toUpperCase()}.`;
-      }
-    });
-  }
-  setTimeout(formatRatingNames, 100);
-  document.addEventListener('click', () => setTimeout(formatRatingNames, 50));
 </script>
 </body>
 </html>
