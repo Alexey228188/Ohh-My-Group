@@ -121,7 +121,7 @@
         /* Компактный блок итогов под таблицей (без фона и рамок) */
         .monthly-summary {
             margin-top: 10px;
-            padding-right: 16px; /* Небольшой отступ от правого края */
+            padding-right: 16px;
             font-size: 13px;
             line-height: 1.4;
             color: var(--muted);
@@ -150,7 +150,7 @@
         .help-ok-btn { background: var(--accent); color: white; border: none; padding: 8px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
 
         /* Перенос данных */
-        .transfer-modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 500px; display: flex; flex-direction: column; overflow: hidden; }
+        .transfer-modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 520px; display: flex; flex-direction: column; overflow: hidden; }
         .transfer-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
         .transfer-group { display: flex; flex-direction: column; gap: 8px; }
         .transfer-group-title { font-size: 15px; font-weight: 700; color: var(--text); }
@@ -160,6 +160,50 @@
         .transfer-action-btn { background: var(--accent); color: white; border: none; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; transition: opacity 0.2s; }
         .transfer-action-btn:active { opacity: 0.85; }
         .transfer-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+        /* Режимы экспорта */
+        .export-mode-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+        .export-mode-selector label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--text);
+            cursor: pointer;
+        }
+        .export-mode-selector input[type="radio"] {
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+        .export-date-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+        .export-date-row span {
+            color: var(--muted);
+            font-size: 13px;
+        }
+        .export-date-input {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            font-family: inherit;
+            color-scheme: dark;
+        }
+        .export-date-input:focus { border-color: var(--accent); }
+        #exportDayBox, #exportRangeBox { margin-top: 8px; }
 
         /* Модалка причины */
         .excused-modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 400px; display: flex; flex-direction: column; overflow: hidden; }
@@ -249,7 +293,6 @@
             </button>
         </div>
         <div class="table-wrapper">
-            <!-- Обертка для выравнивания итогов по правому краю таблицы -->
             <div class="table-inner">
                 <table class="monthly-table">
                     <thead>
@@ -257,7 +300,6 @@
                     </thead>
                     <tbody id="monthlyBody"></tbody>
                 </table>
-                <!-- Итоги перемещены сюда -->
                 <div class="monthly-summary" id="monthlySummary"></div>
             </div>
         </div>
@@ -296,6 +338,22 @@
         <div class="transfer-body">
             <div class="transfer-group">
                 <div class="transfer-group-title">Экспорт (отдать базу)</div>
+                <div class="export-mode-selector">
+                    <label><input type="radio" name="exportMode" value="full" checked onchange="updateExportModeUI()"> За всё время</label>
+                    <label><input type="radio" name="exportMode" value="day" onchange="updateExportModeUI()"> За один день</label>
+                    <label><input type="radio" name="exportMode" value="range" onchange="updateExportModeUI()"> За несколько дней</label>
+                </div>
+                <div id="exportDayBox" style="display:none;">
+                    <input type="date" id="exportDayInput" class="export-date-input">
+                </div>
+                <div id="exportRangeBox" style="display:none;">
+                    <div class="export-date-row">
+                        <span>С:</span>
+                        <input type="date" id="exportRangeFrom" class="export-date-input">
+                        <span>По:</span>
+                        <input type="date" id="exportRangeTo" class="export-date-input">
+                    </div>
+                </div>
                 <p class="transfer-desc">Скопируйте код и перешлите его на другое устройство.</p>
                 <button class="transfer-action-btn" onclick="exportData()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
@@ -305,7 +363,7 @@
             <div class="transfer-divider"></div>
             <div class="transfer-group">
                 <div class="transfer-group-title">Импорт (загрузить базу)</div>
-                <p class="transfer-desc">Внимание: текущие данные будут заменены!</p>
+                <p class="transfer-desc">Внимание: при полном импорте текущие данные будут заменены. При импорте за дни — только обновятся выбранные даты.</p>
                 <textarea id="importTextarea" class="transfer-textarea" placeholder="Вставьте сюда скопированный код..."></textarea>
                 <button class="transfer-action-btn" onclick="importData()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -550,7 +608,6 @@
         document.getElementById('dateDisplay').innerText = currentDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
         document.getElementById('dayDisplay').innerText = daysOfWeek[dayIndex];
 
-        // Обновляем состояние кнопки "Выходной"
         const holidayBtn = document.getElementById('holidayToggleBtn');
         const holidayText = document.getElementById('holidayToggleText');
         if (isHoliday(key)) {
@@ -564,7 +621,6 @@
         const listEl = document.getElementById('studentsList');
         const summaryBlock = document.getElementById('summaryBlock');
 
-        // Если воскресенье или пользовательский выходной
         if (totalLessons === 0 || isHoliday(key)) {
             listEl.innerHTML = `
                 <div class="sunday-msg">
@@ -754,7 +810,6 @@
 
         document.getElementById('monthlyBody').innerHTML = bodyHtml;
 
-        // Компактный блок итогов (теперь без фона, выровнен по правому краю)
         document.getElementById('monthlySummary').innerHTML = `
             Итого пропущено: <span class="num">${totalExcusedMonth + totalUnexcusedMonth}</span><br>
             По уважительной причине: <span class="num" style="color: var(--yellow);">${totalExcusedMonth}</span><br>
@@ -768,42 +823,113 @@
     // ===== Перенос данных =====
     function openTransferModal() {
         document.getElementById('importTextarea').value = '';
+        // Сброс режима экспорта на "За всё время"
+        document.querySelector('input[name="exportMode"][value="full"]').checked = true;
+        // Установка текущей даты в поля
+        const key = getDateKey(currentDate);
+        document.getElementById('exportDayInput').value = key;
+        document.getElementById('exportRangeFrom').value = key;
+        document.getElementById('exportRangeTo').value = key;
+        updateExportModeUI();
         document.getElementById('transferModal').style.display = 'flex';
         document.body.style.overflow = 'hidden';
     }
+
     function closeTransferModal() {
         document.getElementById('transferModal').style.display = 'none';
         document.body.style.overflow = '';
     }
 
+    function updateExportModeUI() {
+        const mode = document.querySelector('input[name="exportMode"]:checked').value;
+        document.getElementById('exportDayBox').style.display = mode === 'day' ? 'block' : 'none';
+        document.getElementById('exportRangeBox').style.display = mode === 'range' ? 'block' : 'none';
+    }
+
     function exportData() {
         try {
-            const cleanAtt = {};
-            for (let date in attendance) {
-                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-                const dayData = {};
-                let hasData = false;
-                for (let i = 0; i < students.length; i++) {
-                    const studentName = students[i];
-                    const lessons = attendance[date][studentName];
-                    if (Array.isArray(lessons) && lessons.length > 0) {
-                        dayData[i] = lessons; hasData = true;
-                    }
+            const mode = document.querySelector('input[name="exportMode"]:checked').value;
+            let datesToExport = null;
+
+            if (mode === 'day') {
+                const d = document.getElementById('exportDayInput').value;
+                if (!d) { alert('Выберите дату.'); return; }
+                datesToExport = [d];
+            } else if (mode === 'range') {
+                const from = document.getElementById('exportRangeFrom').value;
+                const to = document.getElementById('exportRangeTo').value;
+                if (!from || !to) { alert('Выберите обе даты.'); return; }
+                if (from > to) { alert('Дата "С" не может быть позже даты "По".'); return; }
+                datesToExport = [];
+                let cur = new Date(from + 'T00:00:00');
+                const end = new Date(to + 'T00:00:00');
+                while (cur <= end) {
+                    const y = cur.getFullYear();
+                    const m = String(cur.getMonth() + 1).padStart(2, '0');
+                    const day = String(cur.getDate()).padStart(2, '0');
+                    datesToExport.push(`${y}-${m}-${day}`);
+                    cur.setDate(cur.getDate() + 1);
                 }
-                if (hasData) cleanAtt[date] = dayData;
-            }
-            
-            const cleanExcused = {};
-            for (let date in excused) {
-                if (Object.keys(excused[date]).length > 0) cleanExcused[date] = excused[date];
             }
 
-            const payload = { v: 3, s: students, a: cleanAtt, h: holidays, e: cleanExcused };
+            let cleanAtt = {};
+            let cleanExcused = {};
+            let cleanHolidays = [];
+
+            if (!datesToExport) {
+                // Полный экспорт
+                for (let date in attendance) {
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+                    const dayData = {};
+                    let hasData = false;
+                    for (let i = 0; i < students.length; i++) {
+                        const studentName = students[i];
+                        const lessons = attendance[date][studentName];
+                        if (Array.isArray(lessons) && lessons.length > 0) {
+                            dayData[i] = lessons; hasData = true;
+                        }
+                    }
+                    if (hasData) cleanAtt[date] = dayData;
+                }
+                for (let date in excused) {
+                    if (Object.keys(excused[date]).length > 0) cleanExcused[date] = excused[date];
+                }
+                cleanHolidays = holidays.slice();
+            } else {
+                // Частичный экспорт
+                datesToExport.forEach(date => {
+                    if (attendance[date]) {
+                        const dayData = {};
+                        let hasData = false;
+                        for (let i = 0; i < students.length; i++) {
+                            const studentName = students[i];
+                            const lessons = attendance[date][studentName];
+                            if (Array.isArray(lessons) && lessons.length > 0) {
+                                dayData[i] = lessons; hasData = true;
+                            }
+                        }
+                        if (hasData) cleanAtt[date] = dayData;
+                    }
+                    if (excused[date] && Object.keys(excused[date]).length > 0) {
+                        cleanExcused[date] = excused[date];
+                    }
+                    if (holidays.includes(date)) cleanHolidays.push(date);
+                });
+            }
+
+            let payload;
+            if (!datesToExport) {
+                payload = { v: 3, s: students, a: cleanAtt, h: cleanHolidays, e: cleanExcused, mode: 'full' };
+            } else {
+                payload = { v: 3, s: students, a: cleanAtt, h: cleanHolidays, e: cleanExcused, mode: 'partial', dates: datesToExport };
+            }
+
             const jsonStr = JSON.stringify(payload);
             const bytes = new TextEncoder().encode(jsonStr);
-            let binStr = ''; bytes.forEach(b => binStr += String.fromCharCode(b));
+            let binStr = '';
+            bytes.forEach(b => binStr += String.fromCharCode(b));
             const b64 = btoa(binStr);
-            
+
             navigator.clipboard.writeText(b64).then(() => {
                 const btn = document.querySelector('.transfer-action-btn');
                 const originalText = btn.innerHTML;
@@ -817,7 +943,6 @@
     function importData() {
         const input = document.getElementById('importTextarea').value.trim();
         if (!input) { alert('Вы не вставили код базы.'); return; }
-        if (!confirm('Заменить текущий журнал данными из кода?')) return;
 
         try {
             const rawBinary = atob(input);
@@ -828,47 +953,109 @@
                 const bytes = Uint8Array.from(rawBinary, c => c.charCodeAt(0));
                 jsonStr = new TextDecoder().decode(bytes);
             }
-            
+
             const data = JSON.parse(jsonStr);
-            let newStudents, newAttendance, newHolidays, newExcused;
+            const mode = data.mode || 'full';
 
-            if (data.v === 3 && Array.isArray(data.s)) {
-                newStudents = data.s;
-                newHolidays = data.h || [];
-                newExcused = data.e || {};
-                newAttendance = {};
-                for (let date in data.a) {
-                    newAttendance[date] = {};
-                    for (let idxStr in data.a[date]) {
-                        const idx = parseInt(idxStr, 10);
-                        if (newStudents[idx]) newAttendance[date][newStudents[idx]] = data.a[date][idxStr];
+            if (mode === 'full') {
+                if (!confirm('Заменить весь журнал данными из кода? Текущие записи на этом устройстве будут перезаписаны.')) return;
+
+                let newStudents, newAttendance, newHolidays, newExcused;
+                if (data.v === 3 && Array.isArray(data.s)) {
+                    newStudents = data.s;
+                    newHolidays = data.h || [];
+                    newExcused = data.e || {};
+                    newAttendance = {};
+                    for (let date in data.a) {
+                        newAttendance[date] = {};
+                        for (let idxStr in data.a[date]) {
+                            const idx = parseInt(idxStr, 10);
+                            if (newStudents[idx]) newAttendance[date][newStudents[idx]] = data.a[date][idxStr];
+                        }
                     }
-                }
-            } else if (data.v === 2 && Array.isArray(data.s)) {
-                newStudents = data.s;
-                newHolidays = [];
-                newExcused = {};
-                newAttendance = {};
-                for (let date in data.a) {
-                    newAttendance[date] = {};
-                    for (let idxStr in data.a[date]) {
-                        const idx = parseInt(idxStr, 10);
-                        if (newStudents[idx]) newAttendance[date][newStudents[idx]] = data.a[date][idxStr];
+                } else if (data.v === 2 && Array.isArray(data.s)) {
+                    newStudents = data.s;
+                    newHolidays = [];
+                    newExcused = {};
+                    newAttendance = {};
+                    for (let date in data.a) {
+                        newAttendance[date] = {};
+                        for (let idxStr in data.a[date]) {
+                            const idx = parseInt(idxStr, 10);
+                            if (newStudents[idx]) newAttendance[date][newStudents[idx]] = data.a[date][idxStr];
+                        }
                     }
+                } else if (Array.isArray(data.students)) {
+                    newStudents = data.students;
+                    newAttendance = data.attendance || {};
+                    newHolidays = []; newExcused = {};
+                } else {
+                    throw new Error('Неверная структура данных');
                 }
-            } else if (Array.isArray(data.students)) {
-                newStudents = data.students;
-                newAttendance = data.attendance || {};
-                newHolidays = []; newExcused = {};
+
+                students = newStudents; attendance = newAttendance; holidays = newHolidays; excused = newExcused;
+                save();
+                closeTransferModal();
+                alert('Данные успешно загружены!');
+            } else if (mode === 'partial') {
+                if (!confirm('Добавить/обновить отметки за выбранные дни (даты из кода) в текущий журнал? Остальные дни затронуты не будут.')) return;
+
+                if (!Array.isArray(data.dates)) throw new Error('В коде не указаны даты для частичного импорта');
+                if (!Array.isArray(data.s)) throw new Error('Неверная структура данных');
+
+                const incomingStudents = data.s;
+                const incomingAttendance = data.a || {};
+                const incomingHolidays = data.h || [];
+                const incomingExcused = data.e || {};
+                const targetDates = data.dates;
+
+                // Добавляем новых студентов в конец
+                incomingStudents.forEach(name => {
+                    if (!students.includes(name)) {
+                        students.push(name);
+                    }
+                });
+
+                // Слияние данных за указанные даты
+                targetDates.forEach(date => {
+                    // Attendance: заменяем полностью за эту дату
+                    if (incomingAttendance[date]) {
+                        const newDay = {};
+                        for (let idxStr in incomingAttendance[date]) {
+                            const idx = parseInt(idxStr, 10);
+                            const studentName = incomingStudents[idx];
+                            if (studentName) {
+                                newDay[studentName] = incomingAttendance[date][idxStr];
+                            }
+                        }
+                        attendance[date] = newDay;
+                    } else {
+                        delete attendance[date];
+                    }
+
+                    // Excused: заменяем за эту дату
+                    if (incomingExcused[date]) {
+                        excused[date] = incomingExcused[date];
+                    } else {
+                        delete excused[date];
+                    }
+
+                    // Holidays: обновляем наличие
+                    const isHolidayIncoming = incomingHolidays.includes(date);
+                    const idx = holidays.indexOf(date);
+                    if (isHolidayIncoming && idx === -1) holidays.push(date);
+                    else if (!isHolidayIncoming && idx > -1) holidays.splice(idx, 1);
+                });
+
+                save();
+                closeTransferModal();
+                alert('Данные за выбранные дни успешно добавлены/обновлены!');
             } else {
-                throw new Error('Неверная структура данных');
+                throw new Error('Неизвестный режим импорта');
             }
-
-            students = newStudents; attendance = newAttendance; holidays = newHolidays; excused = newExcused;
-            save();
-            closeTransferModal();
-            alert('Данные успешно загружены!');
-        } catch (e) { alert('Неверный код базы, проверьте, что скопировали его полностью.'); }
+        } catch (e) {
+            alert('Неверный код базы, проверьте, что скопировали его полностью.');
+        }
     }
 
     function checkDateChange() {
