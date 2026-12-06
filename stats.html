@@ -1208,17 +1208,19 @@
   /* Применяем сетку СТРОГО внутри блока рейтинга (не трогая нижнюю статистику студента) */
   .rating-card [class*="row"],
   .rating-card [class*="item"],
+  #rankingList > div,
   #ratingList > div,
   #rankList > div {
     display: grid !important;
-    grid-template-columns: 52px 108px 1fr 44px !important;
+    grid-template-columns: 52px 138px 1fr 44px !important;
     align-items: center !important;
     column-gap: 8px !important;
   }
 
-  /* Если в строке рейтинга НЕТ медали — объединяем первые две колонки для имени */
+  /* Имена БЕЗ медали: занимают первые две колонки, начинаются от левого края, без обрезки */
   .rating-card [class*="row"]:not(:has(svg)) [class*="name"],
   .rating-card [class*="item"]:not(:has(svg)) [class*="name"],
+  #rankingList > div:not(:has(svg)) [class*="name"],
   #ratingList > div:not(:has(svg)) [class*="name"],
   #rankList > div:not(:has(svg)) [class*="name"] {
     grid-column: 1 / 3 !important;
@@ -1228,15 +1230,30 @@
     padding-left: 0 !important;
     font-size: 14.5px !important;
     width: 100% !important;
-    max-width: 168px !important;
+    max-width: none !important;
     white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
+  /* Имена С медалью (1-3 место): такой же крупный шрифт, как и у остальных,
+     полный текст без многоточия, достаточная ширина колонки */
+  .rating-card [class*="row"]:has(svg) [class*="name"],
+  .rating-card [class*="item"]:has(svg) [class*="name"],
+  #rankingList > div:has(svg) [class*="name"],
+  #ratingList > div:has(svg) [class*="name"],
+  #rankList > div:has(svg) [class*="name"] {
+    font-size: 14.5px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
   }
 
   /* Убираем пустую заглушку медали только в рейтинге */
   .rating-card [class*="row"]:not(:has(svg)) > *:not([class*="name"]):not([class*="bar"]):not([class*="track"]):not([class*="progress"]):not([class*="percent"]):not([class*="val"]),
-  #ratingList > div:not(:has(svg)) > *:not([class*="name"]):not([class*="bar"]):not([class*="track"]):not([class*="progress"]):not([class*="percent"]):not([class*="val"]) {
+  #rankingList > div:not(:has(svg)) > *:not([class*="name"]):not([class*="bar"]):not([class*="track"]):not([class*="progress"]):not([class*="percent"]):not([class*="val"]) {
     display: none !important;
   }
 
@@ -1244,15 +1261,15 @@
   .rating-card [class*="track"],
   .rating-card [class*="bar-bg"],
   .rating-card [class*="progress"],
-  #ratingList [class*="track"],
-  #ratingList [class*="progress"] {
+  #rankingList [class*="track"],
+  #rankingList [class*="progress"] {
     grid-column: 3 / 4 !important;
   }
 
   .rating-card [class*="percent"],
   .rating-card [class*="val"],
-  #ratingList [class*="percent"],
-  #ratingList [class*="val"] {
+  #rankingList [class*="percent"],
+  #rankingList [class*="val"] {
     grid-column: 4 / 5 !important;
     text-align: right !important;
   }
