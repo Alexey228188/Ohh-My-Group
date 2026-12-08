@@ -385,7 +385,7 @@
             <div class="transfer-divider"></div>
             <div class="transfer-group">
                 <div class="transfer-group-title">Импорт (загрузить базу)</div>
-                <p class="transfer-desc">Внимание: при полном импорте текущие данные будут заменены. При импорте за дни — только обновятся выбранные даты.</p>
+                <p class="transfer-desc">Внимание: при полном импорте текущие данные будут заменены. При импорте за дни — синхронизируется список студентов и обновятся выбранные даты.</p>
                 <textarea id="importTextarea" class="transfer-textarea" placeholder="Вставьте сюда скопированный код..."></textarea>
                 <button class="transfer-action-btn" onclick="importData()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -443,6 +443,15 @@
         return `${y}-${m}-${d}`;
     }
 
+    // ===== Умное сравнение имён (ё→е, без лишних пробелов, без учёта регистра) =====
+    function normalizeName(str) {
+        return String(str || '')
+            .trim()
+            .toLowerCase()
+            .replace(/ё/g, 'е')
+            .replace(/\s+/g, ' ');
+    }
+
     let lastTodayKey = getDateKey(new Date());
 
     function getLessonsForDay(dayIndex) {
@@ -486,11 +495,16 @@
     function addStudent() {
         const input = document.getElementById('newStudent');
         const name = input.value.trim();
-        if (name && !students.includes(name)) {
-            students.push(name);
-            input.value = '';
-            save();
+        if (!name) return;
+        const normalized = normalizeName(name);
+        const exists = students.some(s => normalizeName(s) === normalized);
+        if (exists) {
+            alert('Такой студент уже есть в списке (с учётом ё/е и регистра)');
+            return;
         }
+        students.push(name);
+        input.value = '';
+        save();
     }
 
     function removeStudent(index) {
@@ -506,7 +520,12 @@
         if (input === null) return;
         const newName = input.trim();
         if (!newName || newName === oldName) return;
-        if (students.includes(newName)) { alert('Такое имя уже есть в списке'); return; }
+        const normalized = normalizeName(newName);
+        const dupIndex = students.findIndex((s, i) => i !== index && normalizeName(s) === normalized);
+        if (dupIndex !== -1) {
+            alert('Такой студент уже есть в списке');
+            return;
+        }
         Object.keys(attendance).forEach(dateKey => {
             const day = attendance[dateKey];
             if (day && Object.prototype.hasOwnProperty.call(day, oldName)) {
@@ -1015,7 +1034,7 @@
                 closeTransferModal();
                 alert('Данные успешно загружены!');
             } else if (mode === 'partial') {
-                if (!confirm('Добавить/обновить отметки за выбранные дни (даты из кода) в текущий журнал? Остальные дни затронуты не будут.')) return;
+                if (!confirm('Синхронизировать список студентов (состав и порядок) и обновить отметки за выбранные дни?\n\nСтуденты, отсутствующие в коде, будут удалены из списка. Отметки за остальные дни не изменятся.')) return;
 
                 if (!Array.isArray(data.dates)) throw new Error('В коде не указаны даты для частичного импорта');
                 if (!Array.isArray(data.s)) throw new Error('Неверная структура данных');
@@ -1026,42 +1045,86 @@
                 const incomingExcused = data.e || {};
                 const targetDates = data.dates;
 
-                incomingStudents.forEach(name => {
-                    if (!students.includes(name)) {
-                        students.push(name);
+                // Снимок старых студентов: нормализованное имя -> локальное имя
+                const oldByNorm = {};
+                students.forEach(s => { oldByNorm[normalizeName(s)] = s; });
+
+                // Итоговый список и карта переименований (oldName -> newName)
+                const finalStudents = [];
+                const renameMap = {};
+
+                incomingStudents.forEach(incName => {
+                    finalStudents.push(incName);
+                    const norm = normalizeName(incName);
+                    const oldName = oldByNorm[norm];
+                    if (oldName && oldName !== incName) {
+                        renameMap[oldName] = incName;
                     }
                 });
 
+                // Переносим историю под актуальные имена (за все прошлые дни)
+                Object.keys(renameMap).forEach(oldName => {
+                    const newName = renameMap[oldName];
+                    Object.keys(attendance).forEach(dateKey => {
+                        const day = attendance[dateKey];
+                        if (day && Object.prototype.hasOwnProperty.call(day, oldName)) {
+                            if (!Object.prototype.hasOwnProperty.call(day, newName)) {
+                                day[newName] = day[oldName];
+                            }
+                            delete day[oldName];
+                        }
+                    });
+                    Object.keys(excused).forEach(dateKey => {
+                        const day = excused[dateKey];
+                        if (day && Object.prototype.hasOwnProperty.call(day, oldName)) {
+                            if (!Object.prototype.hasOwnProperty.call(day, newName)) {
+                                day[newName] = day[oldName];
+                            }
+                            delete day[oldName];
+                        }
+                    });
+                });
+
+                // Полностью заменяем список студентов — состав и порядок как в коде
+                students = finalStudents;
+
+                // За каждую переданную дату — полная перезапись
                 targetDates.forEach(date => {
+                    // Чистим старые данные за эту дату
+                    delete attendance[date];
+                    delete excused[date];
+                    const hIdx = holidays.indexOf(date);
+                    if (hIdx > -1) holidays.splice(hIdx, 1);
+
+                    // Attendance по индексам из кода -> итоговые имена
                     if (incomingAttendance[date]) {
                         const newDay = {};
                         for (let idxStr in incomingAttendance[date]) {
                             const idx = parseInt(idxStr, 10);
-                            const studentName = incomingStudents[idx];
-                            if (studentName) {
-                                newDay[studentName] = incomingAttendance[date][idxStr];
-                            }
+                            const name = finalStudents[idx];
+                            if (name) newDay[name] = incomingAttendance[date][idxStr];
                         }
-                        attendance[date] = newDay;
-                    } else {
-                        delete attendance[date];
+                        if (Object.keys(newDay).length > 0) attendance[date] = newDay;
                     }
 
+                    // Excused: ключи — полные имена из кода, мапим через normalizeName на финальное имя
                     if (incomingExcused[date]) {
-                        excused[date] = incomingExcused[date];
-                    } else {
-                        delete excused[date];
+                        const newExcused = {};
+                        for (let incName in incomingExcused[date]) {
+                            const norm = normalizeName(incName);
+                            const finalName = finalStudents.find(s => normalizeName(s) === norm);
+                            if (finalName) newExcused[finalName] = incomingExcused[date][incName];
+                        }
+                        if (Object.keys(newExcused).length > 0) excused[date] = newExcused;
                     }
 
-                    const isHolidayIncoming = incomingHolidays.includes(date);
-                    const idx = holidays.indexOf(date);
-                    if (isHolidayIncoming && idx === -1) holidays.push(date);
-                    else if (!isHolidayIncoming && idx > -1) holidays.splice(idx, 1);
+                    // Выходной
+                    if (incomingHolidays.includes(date)) holidays.push(date);
                 });
 
                 save();
                 closeTransferModal();
-                alert('Данные за выбранные дни успешно добавлены/обновлены!');
+                alert('Список студентов синхронизирован, отметки за выбранные дни обновлены!');
             } else {
                 throw new Error('Неизвестный режим импорта');
             }
