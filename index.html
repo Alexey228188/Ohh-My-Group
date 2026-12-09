@@ -117,6 +117,24 @@
             background-image: linear-gradient(to top right, transparent calc(50% - 0.5px), rgba(148, 163, 184, 0.55) calc(50% - 0.5px), rgba(148, 163, 184, 0.55) calc(50% + 0.5px), transparent calc(50% + 0.5px));
             color: var(--muted); opacity: 0.55;
         }
+
+        /* ===== Выделение столбца сегодняшнего дня ===== */
+        .monthly-table .today-col {
+            background-color: rgba(59, 130, 246, 0.12) !important;
+            box-shadow: inset 1.5px 0 0 #3b82f6, inset -1.5px 0 0 #3b82f6 !important;
+        }
+        .monthly-table thead th.today-col {
+            background-color: rgba(59, 130, 246, 0.35) !important;
+            color: #ffffff !important;
+        }
+
+        /* Метка "н/б" (не был по болезни) */
+        .sick-mark {
+            color: #f59e0b;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: -0.2px;
+        }
         
         /* Компактный блок итогов под таблицей (без фона и рамок) */
         .monthly-summary {
@@ -340,7 +358,7 @@
         <div class="help-body">
             <p class="help-intro">Это готовая ведомость учёта пропущенных уроков за месяц. Ниже — расшифровка всех типов ячеек.</p>
             <div class="help-item"><div class="help-cell">3</div><div class="help-desc"><strong>Цифра в клетке</strong><br><span>Количество пропущенных уроков ученика за этот день.</span></div></div>
-            <div class="help-item"><div class="help-cell"></div><div class="help-desc"><strong>Пустая клетка</strong><br><span>Ученик был на всех парах или этот день ещё не наступил.</span></div></div>
+            <div class="help-item"><div class="help-cell"></div><div class="help-desc"><strong>Пустая клетка</strong><br><span>Ученик был на всех парах, пропуски по уважительной причине (кроме болезни) или день ещё не наступил.</span></div></div>
             <div class="help-item"><div class="help-cell strike"></div><div class="help-desc"><strong>Зачёркнутая клетка</strong><br><span>Выходной (воскресенье, праздник) или такого числа нет в месяце.</span></div></div>
             <div class="help-item"><div class="help-cell total">14</div><div class="help-desc"><strong>Столбец «Итого»</strong><br><span>Общее количество <u>неуважительных</u> пропусков за месяц.</span></div></div>
         </div>
@@ -443,7 +461,6 @@
         return `${y}-${m}-${d}`;
     }
 
-    // ===== Умное сравнение имён (ё→е, без лишних пробелов, без учёта регистра) =====
     function normalizeName(str) {
         return String(str || '')
             .trim()
@@ -794,9 +811,14 @@
 
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const today = new Date(); today.setHours(0, 0, 0, 0);
+        const isCurrentMonth = (year === today.getFullYear() && month === today.getMonth());
+        const todayDay = today.getDate();
 
         let headerHtml = '<th class="col-num">#</th><th class="col-name">ФИО уч-ся</th>';
-        for (let d = 1; d <= 31; d++) headerHtml += `<th class="col-day">${d}</th>`;
+        for (let d = 1; d <= 31; d++) {
+            const isTodayHeader = isCurrentMonth && d === todayDay;
+            headerHtml += `<th class="col-day${isTodayHeader ? ' today-col' : ''}">${d}</th>`;
+        }
         headerHtml += '<th class="col-total">Итого</th>';
         document.getElementById('monthlyHeader').innerHTML = headerHtml;
 
@@ -813,6 +835,8 @@
                 let cellClass = 'col-day';
                 let cellContent = '';
 
+                if (isCurrentMonth && d === todayDay) cellClass += ' today-col';
+
                 if (d > daysInMonth) {
                     cellClass += ' strike';
                 } else {
@@ -828,11 +852,16 @@
                         if (dayLessons.length > 0) {
                             const studentLessons = (attendance[key] && attendance[key][student]) || [];
                             const missed = dayLessons.length - studentLessons.length;
-                            const isExcused = excused[key] && excused[key][student];
-                            
+                            const excusedReason = (excused[key] && excused[key][student]) || '';
+                            const isExcused = !!excusedReason;
+
                             if (missed > 0) {
                                 if (isExcused) {
                                     totalExcusedMonth += missed;
+                                    // Если в причине есть слово про болезнь/больничный/справку — показываем "н/б"
+                                    if (/болеет|болезн|больнич|справк/i.test(excusedReason)) {
+                                        cellContent = '<span class="sick-mark">н/б</span>';
+                                    }
                                 } else {
                                     cellContent = missed;
                                     totalUnexcused += missed;
@@ -1045,11 +1074,9 @@
                 const incomingExcused = data.e || {};
                 const targetDates = data.dates;
 
-                // Снимок старых студентов: нормализованное имя -> локальное имя
                 const oldByNorm = {};
                 students.forEach(s => { oldByNorm[normalizeName(s)] = s; });
 
-                // Итоговый список и карта переименований (oldName -> newName)
                 const finalStudents = [];
                 const renameMap = {};
 
@@ -1062,7 +1089,6 @@
                     }
                 });
 
-                // Переносим историю под актуальные имена (за все прошлые дни)
                 Object.keys(renameMap).forEach(oldName => {
                     const newName = renameMap[oldName];
                     Object.keys(attendance).forEach(dateKey => {
@@ -1085,18 +1111,14 @@
                     });
                 });
 
-                // Полностью заменяем список студентов — состав и порядок как в коде
                 students = finalStudents;
 
-                // За каждую переданную дату — полная перезапись
                 targetDates.forEach(date => {
-                    // Чистим старые данные за эту дату
                     delete attendance[date];
                     delete excused[date];
                     const hIdx = holidays.indexOf(date);
                     if (hIdx > -1) holidays.splice(hIdx, 1);
 
-                    // Attendance по индексам из кода -> итоговые имена
                     if (incomingAttendance[date]) {
                         const newDay = {};
                         for (let idxStr in incomingAttendance[date]) {
@@ -1107,7 +1129,6 @@
                         if (Object.keys(newDay).length > 0) attendance[date] = newDay;
                     }
 
-                    // Excused: ключи — полные имена из кода, мапим через normalizeName на финальное имя
                     if (incomingExcused[date]) {
                         const newExcused = {};
                         for (let incName in incomingExcused[date]) {
@@ -1118,7 +1139,6 @@
                         if (Object.keys(newExcused).length > 0) excused[date] = newExcused;
                     }
 
-                    // Выходной
                     if (incomingHolidays.includes(date)) holidays.push(date);
                 });
 
