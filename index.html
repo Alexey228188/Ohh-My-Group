@@ -152,7 +152,7 @@
 
         /* Подсказка (help) */
         .help-overlay { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); z-index: 1100; justify-content: center; align-items: center; padding: 12px; }
-        .help-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 520px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+        .help-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 560px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
         .help-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
         .help-body { padding: 16px; overflow-y: auto; font-size: 14px; line-height: 1.55; color: var(--text); }
         .help-intro { color: var(--muted); margin: 0 0 16px; }
@@ -161,11 +161,63 @@
         .help-cell { flex-shrink: 0; width: 46px; height: 40px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: var(--text); }
         .help-cell.strike { background-image: linear-gradient(to top right, transparent calc(50% - 0.5px), rgba(148, 163, 184, 0.55) calc(50% - 0.5px), rgba(148, 163, 184, 0.55) calc(50% + 0.5px), transparent calc(50% + 0.5px)); color: var(--muted); opacity: 0.55; }
         .help-cell.total { color: var(--accent); border-color: var(--accent); }
+        .help-cell.sick { color: #f59e0b; font-size: 11px; font-weight: 700; letter-spacing: -0.2px; }
         .help-desc { flex: 1; }
         .help-desc strong { color: var(--text); }
         .help-desc span { color: var(--muted); }
         .help-footer { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; flex-shrink: 0; }
         .help-ok-btn { background: var(--accent); color: white; border: none; padding: 8px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+        /* Мини-визуалы для справки */
+        .help-col-demo {
+            flex-shrink: 0;
+            width: 46px;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .help-col-demo .cell {
+            height: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-weight: 600;
+            color: var(--text);
+            background: rgba(59, 130, 246, 0.12);
+            border-left: 1.5px solid #3b82f6;
+            border-right: 1.5px solid #3b82f6;
+        }
+        .help-col-demo .cell.head {
+            background: rgba(59, 130, 246, 0.35);
+            color: #ffffff;
+            font-weight: 800;
+            border-top: 1px solid #3b82f6;
+            border-bottom: 1px solid #3b82f6;
+        }
+        .help-col-demo .cell.last {
+            border-bottom: 1px solid #3b82f6;
+        }
+
+        .help-summary-demo {
+            flex-shrink: 0;
+            width: 76px;
+            padding: 6px 7px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 9.5px;
+            line-height: 1.35;
+            color: var(--muted);
+            text-align: right;
+        }
+        .help-summary-demo .row { margin-bottom: 1px; }
+        .help-summary-demo .num { font-weight: 700; }
+        .help-summary-demo .num.text { color: var(--text); }
+        .help-summary-demo .num.yellow { color: var(--yellow); }
+        .help-summary-demo .num.red { color: var(--red); }
 
         /* Перенос данных */
         .transfer-modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 520px; display: flex; flex-direction: column; overflow: hidden; }
@@ -356,11 +408,75 @@
             </button>
         </div>
         <div class="help-body">
-            <p class="help-intro">Это готовая ведомость учёта пропущенных уроков за месяц. Ниже — расшифровка всех типов ячеек.</p>
-            <div class="help-item"><div class="help-cell">3</div><div class="help-desc"><strong>Цифра в клетке</strong><br><span>Количество пропущенных уроков ученика за этот день.</span></div></div>
-            <div class="help-item"><div class="help-cell"></div><div class="help-desc"><strong>Пустая клетка</strong><br><span>Ученик был на всех парах, пропуски по уважительной причине (кроме болезни) или день ещё не наступил.</span></div></div>
-            <div class="help-item"><div class="help-cell strike"></div><div class="help-desc"><strong>Зачёркнутая клетка</strong><br><span>Выходной (воскресенье, праздник) или такого числа нет в месяце.</span></div></div>
-            <div class="help-item"><div class="help-cell total">14</div><div class="help-desc"><strong>Столбец «Итого»</strong><br><span>Общее количество <u>неуважительных</u> пропусков за месяц.</span></div></div>
+            <p class="help-intro">
+                Это готовая ведомость учёта пропущенных уроков за месяц — удобно переносить
+                данные в бумажный журнал. Ниже — расшифровка всех типов ячеек и обозначений.
+            </p>
+
+            <div class="help-item">
+                <div class="help-cell">3</div>
+                <div class="help-desc">
+                    <strong>Цифра в клетке</strong><br>
+                    <span>Количество <u>неуважительных</u> прогулов ученика за этот день. Идёт в столбец «Итого» и в общую статистику.</span>
+                </div>
+            </div>
+
+            <div class="help-item">
+                <div class="help-cell"></div>
+                <div class="help-desc">
+                    <strong>Пустая клетка</strong><br>
+                    <span>Прогулов нет: студент был на всех парах, день ещё не наступил либо стоит другая уважительная причина (не связанная с болезнью — например, соревнования или семейные обстоятельства).</span>
+                </div>
+            </div>
+
+            <div class="help-item">
+                <div class="help-cell sick">н/б</div>
+                <div class="help-desc">
+                    <strong>Уважительный пропуск по болезни</strong><br>
+                    <span>Появляется автоматически, если в причине отсутствия указано «болеет» (или больничный/справка). Не считается прогулом и не портит рейтинг, но фиксируется для бумажного журнала.</span>
+                </div>
+            </div>
+
+            <div class="help-item">
+                <div class="help-cell strike"></div>
+                <div class="help-desc">
+                    <strong>Зачёркнутая клетка</strong><br>
+                    <span>Выходной (воскресенье, праздник или отмеченный «Выходной») или такого числа нет в месяце (например, 31-е в коротком месяце).</span>
+                </div>
+            </div>
+
+            <div class="help-item">
+                <div class="help-col-demo">
+                    <div class="cell head">15</div>
+                    <div class="cell">2</div>
+                    <div class="cell">5</div>
+                    <div class="cell last">1</div>
+                </div>
+                <div class="help-desc">
+                    <strong>Выделенный синий столбец — сегодня</strong><br>
+                    <span>Текущий день подсвечен, чтобы не переписывать данные в бумажный журнал заранее, пока учебный день ещё не закончился и отмечены не все пары.</span>
+                </div>
+            </div>
+
+            <div class="help-item">
+                <div class="help-cell total">14</div>
+                <div class="help-desc">
+                    <strong>Столбец «Итого»</strong><br>
+                    <span>Общее количество <u>неуважительных</u> пропусков ученика за весь выбранный месяц (без учёта уважительных).</span>
+                </div>
+            </div>
+
+            <div class="help-item">
+                <div class="help-summary-demo">
+                    <div class="row">Итого: <span class="num text">14</span></div>
+                    <div class="row">Уваж.: <span class="num yellow">3</span></div>
+                    <div class="row">Неуваж.: <span class="num red">11</span></div>
+                </div>
+                <div class="help-desc">
+                    <strong>Итоговая сводка под таблицей</strong><br>
+                    <span>Автоматически суммирует все пропущенные уроки за наступившие дни месяца с разделением по причинам — удобно для быстрого заполнения подвала бумажного бланка.</span>
+                </div>
+            </div>
         </div>
         <div class="help-footer"><button class="help-ok-btn" onclick="closeHelp()">Понятно</button></div>
     </div>
@@ -858,7 +974,6 @@
                             if (missed > 0) {
                                 if (isExcused) {
                                     totalExcusedMonth += missed;
-                                    // Если в причине есть слово про болезнь/больничный/справку — показываем "н/б"
                                     if (/болеет|болезн|больнич|справк/i.test(excusedReason)) {
                                         cellContent = '<span class="sick-mark">н/б</span>';
                                     }
