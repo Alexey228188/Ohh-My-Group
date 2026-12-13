@@ -247,6 +247,12 @@
             .role-custom-options { min-width: 150px; max-width: calc(100vw - 16px); }
             .member-remove-btn { flex-shrink: 0; }
         }
+        #membersList {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        }
+
 
         .creator-star { display: inline-flex; align-items: center; margin-left: 4px; vertical-align: middle; filter: drop-shadow(0 0 2px rgba(251,191,36,0.45)); cursor: help; }
 
@@ -302,6 +308,7 @@
         ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
         ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
         * { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); }
+        
     </style>
 </head>
 <body>
