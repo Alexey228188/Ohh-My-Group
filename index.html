@@ -614,7 +614,7 @@
         import {
             getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
             collection, query, where, getDocs, limit, serverTimestamp,
-            writeBatch, deleteDoc
+            writeBatch, deleteDoc, runTransaction
         } from './firebase-firestore.js';
 
         const firebaseConfig = {
@@ -750,7 +750,8 @@
                     } else if (groupData) {
                         showJournalView();
                         render();
-                        if (document.getElementById('settingsModal').style.display === 'flex') renderSettings();
+                    } else if (!currentUserData.groupId) {
+                        showNoGroupView();
                     }
                 });
                 handleGroupChange();
@@ -768,16 +769,30 @@
             groupData = null;
             membersCache = [];
             creatorUidEnsured = false;
+
             if (!groupId) { showNoGroupView(); return; }
 
-            unsubGroup = onSnapshot(doc(db, 'groups', groupId), (snap) => {
-                if (!snap.exists()) { window.location.replace('./index.html'); return; }
+            // ===== LIVE group snapshot (главный источник правды) =====
+            unsubGroup = onSnapshot(doc(db, 'groups', groupId), async (snap) => {
+                if (!snap.exists()) {
+                    // Группа удалена — очищаем локально и синхронизируем Firestore
+                    currentUserData = Object.assign({}, currentUserData, { groupId: null, role: null });
+                    groupData = null;
+                    showNoGroupView();
+                    try {
+                        await updateDoc(doc(db, 'users', currentUser.uid), { groupId: null, role: null });
+                    } catch (_) {}
+                    return;
+                }
                 groupData = snap.data();
                 showJournalView();
                 render();
-                if (document.getElementById('settingsModal').style.display === 'flex') renderSettings();
-            }, (err) => { console.error('Group listener error:', err); showNoGroupView(); });
+            }, (err) => {
+                console.error('Group listener error:', err);
+                if (!groupData) showNoGroupView();
+            });
 
+            // ===== LIVE members list =====
             const membersQuery = query(collection(db, 'users'), where('groupId', '==', groupId));
             unsubMembers = onSnapshot(membersQuery, (snap) => {
                 membersCache = [];
@@ -790,6 +805,8 @@
                 });
                 ensureCreatorUid();
                 if (document.getElementById('settingsModal').style.display === 'flex') renderSettings();
+            }, (err) => {
+                console.error('Members listener error:', err);
             });
         }
 
@@ -806,6 +823,41 @@
             }
         }
 
+        // ===== Транзакционная мутация с логированием =====
+        async function transactGroup(mutator) {
+            if (!currentUserData || !currentUserData.groupId) throw new Error('Нет группы');
+            const groupRef = doc(db, 'groups', currentUserData.groupId);
+            let result = null;
+            await runTransaction(db, async (tx) => {
+                const snap = await tx.get(groupRef);
+                if (!snap.exists()) throw new Error('Группа не существует');
+                const data = snap.data();
+                result = mutator(data);
+                if (!result || !result.updates) return;
+                const now = new Date();
+                const sevenDaysAgoMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+                const filtered = (data.logs || []).filter(l => {
+                    const t = new Date(l.atISO).getTime();
+                    return !isNaN(t) && t > sevenDaysAgoMs;
+                });
+                if (result.actionText) {
+                    filtered.push({
+                        atISO: now.toISOString(),
+                        atDisplay: formatDateTime(now),
+                        byUid: currentUser.uid,
+                        byName: currentUserData.fullName,
+                        byRole: currentUserData.role,
+                        action: result.actionText,
+                        category: result.category || 'group'
+                    });
+                }
+                while (filtered.length > 200) filtered.shift();
+                tx.update(groupRef, Object.assign({}, result.updates, { logs: filtered }));
+            });
+            return result;
+        }
+
+        // Fallback для импорта/крупных мутаций
         async function updateGroupWithLog(updates, actionText, category) {
             if (!currentUserData || !currentUserData.groupId) throw new Error('Нет группы');
             const now = new Date();
@@ -827,13 +879,26 @@
                 });
             }
             while (filtered.length > 200) filtered.shift();
-            const payload = Object.assign({}, updates, { logs: filtered });
-            await updateDoc(doc(db, 'groups', currentUserData.groupId), payload);
+            await updateDoc(doc(db, 'groups', currentUserData.groupId), Object.assign({}, updates, { logs: filtered }));
         }
 
+        // ===== MAIN RENDER (+ живая перерисовка открытых модалок) =====
         function render() {
             if (!groupData) return;
             renderAccountBar();
+
+            // Живая перерисовка открытых модалок
+            if (document.getElementById('settingsModal').style.display === 'flex') {
+                renderSettings();
+            }
+            if (document.getElementById('monthlyModal').style.display === 'flex') {
+                const wrapper = document.querySelector('#monthlyModal .table-wrapper');
+                const st = wrapper ? wrapper.scrollTop : 0;
+                const sl = wrapper ? wrapper.scrollLeft : 0;
+                renderMonthlyReport();
+                if (wrapper) { wrapper.scrollTop = st; wrapper.scrollLeft = sl; }
+            }
+
             const key = getDateKey(currentDate);
             const dayIndex = currentDate.getDay();
             const lessons = getLessonsForDay(dayIndex);
@@ -928,6 +993,7 @@
             document.getElementById('lessonStatsText').innerText = statsText.trim();
         }
 
+        // ===== Транзакционные мутации =====
         async function toggleLesson(studentName, lesson) {
             if (!canEditJournal() || !groupData) return;
             const key = getDateKey(currentDate);
@@ -935,18 +1001,24 @@
             if (key < todayKey) {
                 if (!confirm('Изменить посещаемость за прошедший день (' + currentDate.toLocaleDateString('ru-RU') + ')?')) return;
             }
-            const attendance = JSON.parse(JSON.stringify(groupData.attendance || {}));
-            if (!attendance[key]) attendance[key] = {};
-            if (!attendance[key][studentName]) attendance[key][studentName] = [];
-            const idx = attendance[key][studentName].indexOf(lesson);
-            let wasActive;
-            if (idx > -1) { attendance[key][studentName].splice(idx, 1); wasActive = true; }
-            else { attendance[key][studentName].push(lesson); wasActive = false; }
             const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
             const lessonLabel = lesson === 'Р/В' ? 'Р/В' : lesson + ' урок';
-            const action = (wasActive ? 'снял(а) отметку: ' : 'отметил(а) присутствие: ') + studentName + ' — ' + lessonLabel + ' (' + dateStr + ')';
-            try { await updateGroupWithLog({ attendance }, action, 'attendance'); }
-            catch (e) { console.error(e); alert('Не удалось сохранить: ' + e.message); }
+            try {
+                await transactGroup((data) => {
+                    const attendance = JSON.parse(JSON.stringify(data.attendance || {}));
+                    if (!attendance[key]) attendance[key] = {};
+                    if (!attendance[key][studentName]) attendance[key][studentName] = [];
+                    const idx = attendance[key][studentName].indexOf(lesson);
+                    const wasActive = idx > -1;
+                    if (wasActive) attendance[key][studentName].splice(idx, 1);
+                    else attendance[key][studentName].push(lesson);
+                    return {
+                        updates: { attendance },
+                        actionText: (wasActive ? 'снял(а) отметку: ' : 'отметил(а) присутствие: ') + studentName + ' — ' + lessonLabel + ' (' + dateStr + ')',
+                        category: 'attendance'
+                    };
+                });
+            } catch (e) { console.error(e); alert('Не удалось сохранить: ' + e.message); }
         }
 
         async function addStudent() {
@@ -955,30 +1027,44 @@
             const name = input.value.trim();
             if (!name) return;
             const norm = normalizeName(name);
-            if ((groupData.students || []).some(s => normalizeName(s) === norm)) {
-                alert('Такой студент уже есть в списке');
-                return;
-            }
-            const students = (groupData.students || []).concat([name]);
-            try { await updateGroupWithLog({ students }, 'добавил(а) ученика в список: ' + name, 'group'); input.value = ''; }
-            catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
+            try {
+                await transactGroup((data) => {
+                    const students = data.students || [];
+                    if (students.some(s => normalizeName(s) === norm)) {
+                        throw new Error('Такой студент уже есть в списке');
+                    }
+                    return {
+                        updates: { students: students.concat([name]) },
+                        actionText: 'добавил(а) ученика в список: ' + name,
+                        category: 'group'
+                    };
+                });
+                input.value = '';
+            } catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
         }
 
         async function removeStudent(studentName) {
             if (!canEditJournal() || !groupData) return;
             if (!confirm('Удалить "' + studentName + '" из списка? Все его отметки также будут удалены.')) return;
-            const students = (groupData.students || []).filter(s => s !== studentName);
-            const attendance = JSON.parse(JSON.stringify(groupData.attendance || {}));
-            Object.keys(attendance).forEach(date => { if (attendance[date] && attendance[date][studentName]) delete attendance[date][studentName]; });
-            const excused = JSON.parse(JSON.stringify(groupData.excused || {}));
-            Object.keys(excused).forEach(date => {
-                if (excused[date] && excused[date][studentName]) {
-                    delete excused[date][studentName];
-                    if (Object.keys(excused[date]).length === 0) delete excused[date];
-                }
-            });
-            try { await updateGroupWithLog({ students, attendance, excused }, 'удалил(а) ученика из списка: ' + studentName, 'group'); }
-            catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
+            try {
+                await transactGroup((data) => {
+                    const students = (data.students || []).filter(s => s !== studentName);
+                    const attendance = JSON.parse(JSON.stringify(data.attendance || {}));
+                    Object.keys(attendance).forEach(date => { if (attendance[date]) delete attendance[date][studentName]; });
+                    const excused = JSON.parse(JSON.stringify(data.excused || {}));
+                    Object.keys(excused).forEach(date => {
+                        if (excused[date]) {
+                            delete excused[date][studentName];
+                            if (Object.keys(excused[date]).length === 0) delete excused[date];
+                        }
+                    });
+                    return {
+                        updates: { students, attendance, excused },
+                        actionText: 'удалил(а) ученика из списка: ' + studentName,
+                        category: 'group'
+                    };
+                });
+            } catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
         }
 
         async function renameStudent(oldName) {
@@ -988,52 +1074,73 @@
             const newName = newNameRaw.trim();
             if (!newName || newName === oldName) return;
             const norm = normalizeName(newName);
-            if ((groupData.students || []).some(s => s !== oldName && normalizeName(s) === norm)) {
-                alert('Такой студент уже есть в списке');
-                return;
-            }
-            const students = (groupData.students || []).map(s => s === oldName ? newName : s);
-            const attendance = JSON.parse(JSON.stringify(groupData.attendance || {}));
-            Object.keys(attendance).forEach(date => {
-                if (attendance[date] && attendance[date][oldName]) {
-                    attendance[date][newName] = attendance[date][oldName];
-                    delete attendance[date][oldName];
-                }
-            });
-            const excused = JSON.parse(JSON.stringify(groupData.excused || {}));
-            Object.keys(excused).forEach(date => {
-                if (excused[date] && excused[date][oldName]) {
-                    excused[date][newName] = excused[date][oldName];
-                    delete excused[date][oldName];
-                }
-            });
-            try { await updateGroupWithLog({ students, attendance, excused }, 'переименовал(а) ученика: ' + oldName + ' → ' + newName, 'group'); }
-            catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
+            try {
+                await transactGroup((data) => {
+                    const students = data.students || [];
+                    if (students.some(s => s !== oldName && normalizeName(s) === norm)) {
+                        throw new Error('Такой студент уже есть в списке');
+                    }
+                    const updatedStudents = students.map(s => s === oldName ? newName : s);
+                    const attendance = JSON.parse(JSON.stringify(data.attendance || {}));
+                    Object.keys(attendance).forEach(date => {
+                        if (attendance[date] && attendance[date][oldName]) {
+                            attendance[date][newName] = attendance[date][oldName];
+                            delete attendance[date][oldName];
+                        }
+                    });
+                    const excused = JSON.parse(JSON.stringify(data.excused || {}));
+                    Object.keys(excused).forEach(date => {
+                        if (excused[date] && excused[date][oldName]) {
+                            excused[date][newName] = excused[date][oldName];
+                            delete excused[date][oldName];
+                        }
+                    });
+                    return {
+                        updates: { students: updatedStudents, attendance, excused },
+                        actionText: 'переименовал(а) ученика: ' + oldName + ' → ' + newName,
+                        category: 'group'
+                    };
+                });
+            } catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
         }
 
         async function moveStudent(studentName, dir) {
             if (!canEditJournal() || !groupData) return;
-            const students = (groupData.students || []).slice();
-            const idx = students.indexOf(studentName);
-            if (idx < 0) return;
-            const newIdx = idx + dir;
-            if (newIdx < 0 || newIdx >= students.length) return;
-            [students[idx], students[newIdx]] = [students[newIdx], students[idx]];
-            try { await updateGroupWithLog({ students }, 'изменил(а) порядок учеников', 'group'); }
-            catch (e) { console.error(e); }
+            try {
+                await transactGroup((data) => {
+                    const students = (data.students || []).slice();
+                    const idx = students.indexOf(studentName);
+                    if (idx < 0) return null;
+                    const newIdx = idx + dir;
+                    if (newIdx < 0 || newIdx >= students.length) return null;
+                    [students[idx], students[newIdx]] = [students[newIdx], students[idx]];
+                    return {
+                        updates: { students },
+                        actionText: 'изменил(а) порядок учеников',
+                        category: 'group'
+                    };
+                });
+            } catch (e) { console.error(e); }
         }
 
         async function toggleHoliday() {
             if (!canEditJournal() || !groupData) return;
             const key = getDateKey(currentDate);
-            const holidays = (groupData.holidays || []).slice();
-            const idx = holidays.indexOf(key);
             const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            let action;
-            if (idx > -1) { holidays.splice(idx, 1); action = 'снял(а) выходной за ' + dateStr; }
-            else { holidays.push(key); action = 'отметил(а) выходной за ' + dateStr; }
-            try { await updateGroupWithLog({ holidays }, action, 'group'); }
-            catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
+            try {
+                await transactGroup((data) => {
+                    const holidays = (data.holidays || []).slice();
+                    const idx = holidays.indexOf(key);
+                    let action;
+                    if (idx > -1) { holidays.splice(idx, 1); action = 'снял(а) выходной за ' + dateStr; }
+                    else { holidays.push(key); action = 'отметил(а) выходной за ' + dateStr; }
+                    return {
+                        updates: { holidays },
+                        actionText: action,
+                        category: 'group'
+                    };
+                });
+            } catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
         }
 
         function openExcusedModal(studentName) {
@@ -1058,45 +1165,58 @@
                 document.getElementById('excusedReasonInput').classList.toggle('visible', yes);
             });
         });
+
         document.getElementById('saveExcusedBtn').addEventListener('click', async () => {
             if (!currentExcusedStudentName || !canEditJournal() || !groupData) return;
             const studentName = currentExcusedStudentName;
             const key = getDateKey(currentDate);
             const isExcused = document.querySelector('input[name="excusedType"]:checked').value === 'yes';
-            const excused = JSON.parse(JSON.stringify(groupData.excused || {}));
             const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            let action;
+            let reason = '';
             if (isExcused) {
-                const reason = document.getElementById('excusedReasonInput').value.trim();
+                reason = document.getElementById('excusedReasonInput').value.trim();
                 if (!reason) { alert('Введите причину'); return; }
-                if (!excused[key]) excused[key] = {};
-                excused[key][studentName] = reason;
-                action = 'указал(а) уважительную причину для ' + studentName + ' (' + reason + ') — ' + dateStr;
-            } else {
-                if (excused[key] && excused[key][studentName]) {
-                    delete excused[key][studentName];
-                    if (Object.keys(excused[key]).length === 0) delete excused[key];
-                }
-                action = 'снял(а) уважительную причину у ' + studentName + ' — ' + dateStr;
             }
             try {
-                await updateGroupWithLog({ excused }, action, 'attendance');
+                await transactGroup((data) => {
+                    const excused = JSON.parse(JSON.stringify(data.excused || {}));
+                    let action;
+                    if (isExcused) {
+                        if (!excused[key]) excused[key] = {};
+                        excused[key][studentName] = reason;
+                        action = 'указал(а) уважительную причину для ' + studentName + ' (' + reason + ') — ' + dateStr;
+                    } else {
+                        if (excused[key] && excused[key][studentName]) {
+                            delete excused[key][studentName];
+                            if (Object.keys(excused[key]).length === 0) delete excused[key];
+                        }
+                        action = 'снял(а) уважительную причину у ' + studentName + ' — ' + dateStr;
+                    }
+                    return { updates: { excused }, actionText: action, category: 'attendance' };
+                });
                 document.getElementById('excusedModal').style.display = 'none';
                 currentExcusedStudentName = null;
             } catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
         });
+
         document.getElementById('clearExcusedBtn').addEventListener('click', async () => {
             if (!currentExcusedStudentName || !canEditJournal() || !groupData) return;
             const studentName = currentExcusedStudentName;
             const key = getDateKey(currentDate);
-            const excused = JSON.parse(JSON.stringify(groupData.excused || {}));
-            if (excused[key] && excused[key][studentName]) {
-                delete excused[key][studentName];
-                if (Object.keys(excused[key]).length === 0) delete excused[key];
-            }
             const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
             try {
-                await updateGroupWithLog({ excused }, 'снял(а) уважительную причину у ' + studentName + ' — ' + dateStr, 'attendance');
+                await transactGroup((data) => {
+                    const excused = JSON.parse(JSON.stringify(data.excused || {}));
+                    if (excused[key] && excused[key][studentName]) {
+                        delete excused[key][studentName];
+                        if (Object.keys(excused[key]).length === 0) delete excused[key];
+                    }
+                    return {
+                        updates: { excused },
+                        actionText: 'снял(а) уважительную причину у ' + studentName + ' — ' + dateStr,
+                        category: 'attendance'
+                    };
+                });
                 document.getElementById('excusedModal').style.display = 'none';
                 currentExcusedStudentName = null;
             } catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
@@ -1138,11 +1258,10 @@
 
         document.getElementById('journalGroupCodeWrap').addEventListener('click', async () => {
             if (!groupData || !groupData.code) return;
-            const code = groupData.code;
             const codeEl = document.getElementById('journalGroupCode');
             const original = codeEl.textContent;
             try {
-                await navigator.clipboard.writeText(code);
+                await navigator.clipboard.writeText(groupData.code);
                 codeEl.textContent = 'Скопировано!';
                 codeEl.style.color = 'var(--green)';
                 setTimeout(() => { codeEl.textContent = original; codeEl.style.color = ''; }, 1500);
@@ -1152,10 +1271,8 @@
         document.getElementById('logoutBtn').addEventListener('click', () => {
             if (currentUserData && currentUserData.groupId) {
                 document.getElementById('logoutModal').style.display = 'flex';
-            } else {
-                if (confirm('Вы точно хотите выйти из аккаунта?')) {
-                    signOut(auth).then(() => window.location.replace('./auth.html'));
-                }
+            } else if (confirm('Вы точно хотите выйти из аккаунта?')) {
+                signOut(auth).then(() => window.location.replace('./auth.html'));
             }
         });
         document.getElementById('closeLogoutBtn').addEventListener('click', () => {
@@ -1295,6 +1412,7 @@
                 'По неуважительной причине: <span class="num" style="color:var(--red);">' + totalUnexcusedMonth + '</span>';
         }
 
+        // ===== Перенос данных (оставлен как updateDoc, так как это полная замена базы) =====
         document.getElementById('openTransferBtn').addEventListener('click', () => {
             if (!canEditJournal()) return;
             document.getElementById('importTextarea').value = '';
@@ -1486,6 +1604,7 @@
             } catch (e) { console.error(e); alert('Неверный код базы или ошибка: ' + e.message); }
         });
 
+        // ===== НАСТРОЙКИ ГРУППЫ =====
         document.getElementById('settingsBtn').addEventListener('click', () => {
             if (!groupData) return;
             logsExpanded = false;
@@ -1730,6 +1849,7 @@
             } catch (e) { console.error(e); alert('Не удалось удалить группу: ' + e.message); }
         }
 
+        // ===== Роли и исключение участников =====
         document.getElementById('membersList').addEventListener('click', async (e) => {
             const trigger = e.target.closest('.role-custom-trigger');
             if (trigger) {
@@ -1744,11 +1864,8 @@
                     options.style.display = 'block';
                     const optHeight = options.scrollHeight;
                     const spaceBelow = window.innerHeight - rect.bottom;
-                    if (spaceBelow < optHeight + 10) {
-                        options.style.top = (rect.top - optHeight - 4) + 'px';
-                    } else {
-                        options.style.top = (rect.bottom + 4) + 'px';
-                    }
+                    if (spaceBelow < optHeight + 10) options.style.top = (rect.top - optHeight - 4) + 'px';
+                    else options.style.top = (rect.bottom + 4) + 'px';
                     options.style.left = rect.left + 'px';
                     options.style.minWidth = Math.max(rect.width, 130) + 'px';
                 }
@@ -1781,9 +1898,7 @@
                 try {
                     const savedRoles = Object.assign({}, groupData.savedRoles || {}, { [uid]: m.role || 'student' });
                     await updateDoc(doc(db, 'users', uid), { groupId: null, role: null });
-                    if (groupData) {
-                        await updateGroupWithLog({ savedRoles }, 'исключил(а) ' + m.fullName + ' из группы', 'members');
-                    }
+                    if (groupData) await updateGroupWithLog({ savedRoles }, 'исключил(а) ' + m.fullName + ' из группы', 'members');
                 } catch (err) { console.error(err); alert('Не удалось: ' + err.message); }
             }
         });
@@ -1793,6 +1908,7 @@
         });
         window.addEventListener('scroll', closeAllRoleDropdowns, { passive: true });
 
+        // ===== Создание и подключение к группе =====
         document.getElementById('createGroupCard').addEventListener('click', () => {
             document.getElementById('createGroupError').style.display = 'none';
             document.getElementById('createGroupName').value = '';
@@ -1809,44 +1925,31 @@
             const role = document.querySelector('input[name="createRole"]:checked').value;
             if (!name) { errBox.textContent = 'Введите название группы'; errBox.style.display = 'block'; return; }
             const btn = document.getElementById('createGroupSubmit');
-            btn.disabled = true;
-            btn.textContent = 'Создаём…';
+            btn.disabled = true; btn.textContent = 'Создаём…';
             try {
                 const code = await generateUniqueCode();
                 const newGroupRef = doc(collection(db, 'groups'));
                 const groupId = newGroupRef.id;
                 const now = new Date();
                 const initialLog = {
-                    atISO: now.toISOString(),
-                    atDisplay: formatDateTime(now),
-                    byUid: currentUser.uid,
-                    byName: currentUserData.fullName,
-                    byRole: role,
-                    action: 'создал(а) группу "' + name + '" с кодом ' + code,
-                    category: 'group'
+                    atISO: now.toISOString(), atDisplay: formatDateTime(now),
+                    byUid: currentUser.uid, byName: currentUserData.fullName, byRole: role,
+                    action: 'создал(а) группу "' + name + '" с кодом ' + code, category: 'group'
                 };
                 await setDoc(newGroupRef, {
-                    name: name,
-                    code: code,
-                    createdBy: currentUser.uid,
-                    creatorUid: currentUser.uid,
+                    name, code, createdBy: currentUser.uid, creatorUid: currentUser.uid,
                     createdAt: serverTimestamp(),
-                    students: [],
-                    attendance: {},
-                    holidays: [],
-                    excused: {},
-                    savedRoles: { [currentUser.uid]: role },
-                    logs: [initialLog]
+                    students: [], attendance: {}, holidays: [], excused: {},
+                    savedRoles: { [currentUser.uid]: role }, logs: [initialLog]
                 });
-                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: groupId, role: role });
+                await updateDoc(doc(db, 'users', currentUser.uid), { groupId, role });
                 document.getElementById('createGroupModal').style.display = 'none';
             } catch (e) {
                 console.error(e);
                 errBox.textContent = 'Ошибка: ' + e.message;
                 errBox.style.display = 'block';
             } finally {
-                btn.disabled = false;
-                btn.textContent = 'Создать группу';
+                btn.disabled = false; btn.textContent = 'Создать группу';
             }
         });
 
@@ -1887,8 +1990,7 @@
                 return;
             }
             const btn = document.getElementById('joinGroupSubmit');
-            btn.disabled = true;
-            btn.textContent = 'Подключаемся…';
+            btn.disabled = true; btn.textContent = 'Подключаемся…';
             try {
                 const q = query(collection(db, 'groups'), where('code', '==', code), limit(1));
                 const snap = await getDocs(q);
@@ -1913,7 +2015,7 @@
                 } else {
                     savedRoles[currentUser.uid] = 'student';
                 }
-                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: groupId, role: assignedRole });
+                await updateDoc(doc(db, 'users', currentUser.uid), { groupId, role: assignedRole });
                 const now = new Date();
                 const sevenDaysAgoMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
                 const filtered = (gData.logs || []).filter(l => {
@@ -1921,11 +2023,8 @@
                     return !isNaN(t) && t > sevenDaysAgoMs;
                 });
                 filtered.push({
-                    atISO: now.toISOString(),
-                    atDisplay: formatDateTime(now),
-                    byUid: currentUser.uid,
-                    byName: currentUserData.fullName,
-                    byRole: assignedRole,
+                    atISO: now.toISOString(), atDisplay: formatDateTime(now),
+                    byUid: currentUser.uid, byName: currentUserData.fullName, byRole: assignedRole,
                     action: 'подключился(ась) к группе' + (roleRestored ? ' (восстановлена прежняя роль: ' + ROLE_LABEL[assignedRole] + ')' : ''),
                     category: 'members'
                 });
@@ -1937,8 +2036,7 @@
                 errBox.textContent = 'Ошибка: ' + e.message;
                 errBox.style.display = 'block';
             } finally {
-                btn.disabled = false;
-                btn.textContent = 'Войти в группу';
+                btn.disabled = false; btn.textContent = 'Войти в группу';
             }
         });
 
