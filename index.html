@@ -224,6 +224,30 @@
         .member-remove-btn:hover { background: rgba(239,68,68,0.25); }
         .member-row .self-hint { font-size: 11px; color: var(--muted); font-style: italic; }
 
+        /* === Мобильная компоновка карточки участника === */
+        @media (max-width: 600px) {
+            .member-row {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+            }
+            .member-info { width: 100%; }
+            .member-email { word-break: break-all; overflow-wrap: anywhere; }
+            .member-actions {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+            .member-actions .role-badge { flex-shrink: 0; }
+            .role-custom-select { flex: 1 1 120px; min-width: 0; max-width: 100%; }
+            .role-custom-trigger { width: 100%; }
+            .role-custom-options { min-width: 150px; max-width: calc(100vw - 16px); }
+            .member-remove-btn { flex-shrink: 0; }
+        }
+
         .creator-star { display: inline-flex; align-items: center; margin-left: 4px; vertical-align: middle; filter: drop-shadow(0 0 2px rgba(251,191,36,0.45)); cursor: help; }
 
         .role-custom-select { position: relative; display: inline-block; min-width: 130px; }
@@ -767,7 +791,14 @@
             groupData = null;
             membersCache = [];
             creatorUidEnsured = false;
-            if (!groupId) { showNoGroupView(); return; }
+            if (!groupId) {
+                document.getElementById('settingsModal').style.display = 'none';
+                document.getElementById('transferModal').style.display = 'none';
+                document.getElementById('monthlyModal').style.display = 'none';
+                document.body.style.overflow = '';
+                showNoGroupView();
+                return;
+            }
 
             unsubGroup = onSnapshot(doc(db, 'groups', groupId), (snap) => {
                 if (!snap.exists()) { window.location.replace('./index.html'); return; }
@@ -1481,413 +1512,390 @@
                     document.getElementById('transferModal').style.display = 'none';
                     document.body.style.overflow = '';
                     alert('Данные за выбранные дни обновлены!');
-                } else throw new Error('Неизвестный режим');
-            } catch (e) { console.error(e); alert('Неверный код базы или ошибка: ' + e.message); }
+                } else throw new Error('Неизвестный режим импорта');
+            } catch (e) {
+                console.error(e);
+                alert('Ошибка импорта: ' + e.message);
+            }
         });
+
+        /* ==================== НАСТРОЙКИ ГРУППЫ ==================== */
+
+        function closeAllRoleDropdowns() {
+            document.querySelectorAll('.role-custom-select.open').forEach(w => {
+                w.classList.remove('open');
+                const o = w.querySelector('.role-custom-options');
+                if (o) o.style.display = 'none';
+            });
+        }
+
+        function openRoleDropdown(wrap) {
+            closeAllRoleDropdowns();
+            const trigger = wrap.querySelector('.role-custom-trigger');
+            const opts = wrap.querySelector('.role-custom-options');
+            if (!trigger || !opts) return;
+            opts.style.display = 'block';
+            wrap.classList.add('open');
+            const r = trigger.getBoundingClientRect();
+            const ow = opts.offsetWidth;
+            const oh = opts.offsetHeight;
+            let left = r.left;
+            let top = r.bottom + 4;
+            if (left + ow > window.innerWidth - 8) left = window.innerWidth - ow - 8;
+            if (left < 8) left = 8;
+            if (top + oh > window.innerHeight - 8) top = r.top - oh - 4;
+            if (top < 8) top = 8;
+            opts.style.left = left + 'px';
+            opts.style.top = top + 'px';
+            opts.style.right = 'auto';
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.role-custom-select')) closeAllRoleDropdowns();
+        });
+        window.addEventListener('resize', closeAllRoleDropdowns);
+        window.addEventListener('scroll', closeAllRoleDropdowns, true);
+
+        function getRoleOptionsFor(member) {
+            if (!canManageRoles()) return null;
+            const myUid = currentUser.uid;
+            const myRole = currentUserData.role;
+            const creatorUid = groupData.creatorUid;
+            if (member.uid === myUid) {
+                return myUid === creatorUid ? ['curator','leader','deputy','student'] : null;
+            }
+            if (member.uid === creatorUid) return null;
+            if (myRole === 'curator') return ['curator','leader','deputy','student'];
+            if (myRole === 'leader') return ['leader','deputy','student'];
+            return null;
+        }
+
+        function renderMembersList() {
+            const el = document.getElementById('membersList');
+            if (!membersCache.length) {
+                el.innerHTML = '<div class="empty-hint">Нет участников</div>';
+                return;
+            }
+            const myUid = currentUser.uid;
+            const creatorUid = groupData.creatorUid;
+            let html = '';
+            membersCache.forEach(m => {
+                const role = m.role || 'student';
+                const isCreator = creatorUid && m.uid === creatorUid;
+                const isMe = m.uid === myUid;
+                const star = isCreator
+                    ? '<span class="creator-star" title="Создатель группы"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fbbf24" stroke="#fbbf24" stroke-width="1.2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>'
+                    : '';
+                const selfHint = isMe ? '<span class="self-hint">(вы)</span>' : '';
+                const email = m.email || '';
+                const shortUid = m.uid ? String(m.uid).slice(0, 8) : '';
+                const emailLine = (email ? escapeHtml(email) : '—') + (shortUid ? ' · <span class="member-uid">#' + escapeHtml(shortUid) + '</span>' : '');
+
+                let actionsHtml = '<span class="role-badge role-' + role + '">' + (ROLE_LABEL[role] || role) + '</span>';
+
+                const allowedRoles = getRoleOptionsFor(m);
+                if (allowedRoles) {
+                    const optHtml = allowedRoles.map(r =>
+                        '<div class="role-custom-option' + (r === role ? ' active' : '') + '" data-role="' + r + '">' + (ROLE_LABEL[r] || r) + '</div>'
+                    ).join('');
+                    actionsHtml += '<div class="role-custom-select" data-uid="' + escapeHtml(m.uid || '') + '">' +
+                        '<button class="role-custom-trigger" type="button"><span>Изменить</span>' +
+                        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
+                        '</button>' +
+                        '<div class="role-custom-options">' + optHtml + '</div>' +
+                        '</div>';
+                }
+
+                const canRemove = canRemoveMembers() && m.uid !== myUid && m.uid !== creatorUid;
+                if (canRemove) {
+                    actionsHtml += '<button class="member-remove-btn" data-remove-uid="' + escapeHtml(m.uid || '') + '" title="Исключить" style="display:flex;align-items:center;justify-content:center;padding:6px 8px;">' +
+                        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+                        '</button>';
+                }
+
+                html += '<div class="member-row">' +
+                    '<div class="member-info">' +
+                        '<div class="member-name-line"><span class="member-name">' + escapeHtml(m.fullName || 'Без имени') + star + selfHint + '</span></div>' +
+                        '<span class="member-email">' + emailLine + '</span>' +
+                    '</div>' +
+                    '<div class="member-actions">' + actionsHtml + '</div>' +
+                '</div>';
+            });
+            el.innerHTML = html;
+        }
+
+        async function changeMemberRole(uid, newRole) {
+            if (!canManageRoles() || !groupData) return;
+            const member = membersCache.find(m => m.uid === uid);
+            if (!member) return;
+            if ((member.role || 'student') === newRole) return;
+            const allowed = getRoleOptionsFor(member);
+            if (!allowed || allowed.indexOf(newRole) < 0) return;
+            try {
+                await updateDoc(doc(db, 'users', uid), { role: newRole });
+                await updateGroupWithLog({}, 'изменил(а) роль: ' + (member.fullName || 'Без имени') + ' — ' + (ROLE_LABEL[member.role] || '—') + ' → ' + (ROLE_LABEL[newRole] || '—'), 'members');
+            } catch (e) { console.error(e); alert('Не удалось изменить роль: ' + e.message); }
+        }
+
+        async function removeMember(uid) {
+            if (!canRemoveMembers() || !groupData) return;
+            const member = membersCache.find(m => m.uid === uid);
+            if (!member) return;
+            if (uid === currentUser.uid) return;
+            if (uid === groupData.creatorUid) { alert('Нельзя исключить создателя группы.'); return; }
+            if (!confirm('Исключить ' + (member.fullName || 'участника') + ' из группы?')) return;
+            try {
+                const savedRoles = Object.assign({}, groupData.savedRoles || {}, { [uid]: member.role || 'student' });
+                await updateGroupWithLog({ savedRoles }, 'исключил(а) участника: ' + (member.fullName || 'Без имени'), 'members');
+                await updateDoc(doc(db, 'users', uid), { groupId: null, role: null });
+            } catch (e) { console.error(e); alert('Не удалось исключить: ' + e.message); }
+        }
+
+        document.getElementById('membersList').addEventListener('click', (e) => {
+            const trigger = e.target.closest('.role-custom-trigger');
+            if (trigger) {
+                const wrap = trigger.closest('.role-custom-select');
+                if (!wrap) return;
+                if (wrap.classList.contains('open')) { closeAllRoleDropdowns(); return; }
+                openRoleDropdown(wrap);
+                return;
+            }
+            const opt = e.target.closest('.role-custom-option');
+            if (opt) {
+                const wrap = opt.closest('.role-custom-select');
+                if (!wrap) return;
+                const uid = wrap.dataset.uid;
+                const newRole = opt.dataset.role;
+                closeAllRoleDropdowns();
+                changeMemberRole(uid, newRole);
+                return;
+            }
+            const removeBtn = e.target.closest('[data-remove-uid]');
+            if (removeBtn) {
+                removeMember(removeBtn.dataset.removeUid);
+                return;
+            }
+        });
+
+        function renderLogs() {
+            const el = document.getElementById('logsList');
+            const all = (groupData && groupData.logs) ? groupData.logs.slice().reverse() : [];
+            const filtered = logsFilter === 'all' ? all : all.filter(l => (l.category || 'group') === logsFilter);
+            if (!filtered.length) {
+                el.innerHTML = '<div class="empty-hint">Записей нет</div>';
+                return;
+            }
+            const shown = logsExpanded ? filtered : filtered.slice(0, 3);
+            let html = '';
+            shown.forEach(l => {
+                const cat = l.category || 'group';
+                html += '<div class="log-row">' +
+                    '<div class="log-time">' + escapeHtml(l.atDisplay || (l.atISO ? formatDateTime(l.atISO) : '')) + '</div>' +
+                    '<div class="log-text">' +
+                        '<span class="log-cat ' + (CATEGORY_CLASS[cat] || 'log-cat-group') + '">' + (CATEGORY_LABEL[cat] || 'Группа') + '</span>' +
+                        '<strong>' + escapeHtml(l.byName || 'Кто-то') + '</strong>' +
+                        '<span class="log-role">' + (ROLE_LABEL[l.byRole] || '') + '</span>' +
+                        escapeHtml(l.action || '') +
+                    '</div>' +
+                '</div>';
+            });
+            if (filtered.length > 3) {
+                html += '<button class="settings-btn secondary" id="logsToggleBtn" style="width:100%;margin-top:8px;">' +
+                    (logsExpanded ? 'Свернуть' : 'Показать все (' + filtered.length + ')') +
+                    '</button>';
+            }
+            el.innerHTML = html;
+        }
+
+        document.getElementById('logsList').addEventListener('click', (e) => {
+            if (e.target.closest('#logsToggleBtn')) {
+                logsExpanded = !logsExpanded;
+                renderLogs();
+            }
+        });
+
+        document.getElementById('logFilters').addEventListener('click', (e) => {
+            const btn = e.target.closest('.log-filter-btn');
+            if (!btn) return;
+            logsFilter = btn.dataset.filter || 'all';
+            logsExpanded = false;
+            document.querySelectorAll('.log-filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+            renderLogs();
+        });
+
+        function renderDeleteSection() {
+            const el = document.getElementById('deleteSection');
+            if (!groupData || !currentUserData) { el.innerHTML = ''; return; }
+            const canDelete = currentUser.uid === groupData.creatorUid || currentUserData.role === 'curator';
+            if (!canDelete) { el.innerHTML = ''; return; }
+            el.innerHTML =
+                '<div class="settings-section-title">Опасная зона</div>' +
+                '<button class="settings-btn" id="deleteGroupStep1Btn" style="background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.35);width:100%;">Удалить группу</button>' +
+                '<div id="deleteGroupConfirmBox" style="display:none;margin-top:10px;">' +
+                    '<div class="delete-banner">Это действие необратимо. Все ученики, отметки и логи будут удалены. Введите название группы «' + escapeHtml(groupData.name || '') + '», чтобы подтвердить удаление.</div>' +
+                    '<div class="settings-row">' +
+                        '<input type="text" id="deleteGroupConfirmInput" placeholder="Название группы">' +
+                        '<button class="settings-btn" id="deleteGroupFinalBtn" disabled style="background:rgba(239,68,68,0.8);">Удалить навсегда</button>' +
+                    '</div>' +
+                '</div>';
+
+            const step1 = document.getElementById('deleteGroupStep1Btn');
+            const box = document.getElementById('deleteGroupConfirmBox');
+            const input = document.getElementById('deleteGroupConfirmInput');
+            const finalBtn = document.getElementById('deleteGroupFinalBtn');
+
+            step1.addEventListener('click', () => {
+                box.style.display = 'block';
+                step1.style.display = 'none';
+            });
+            input.addEventListener('input', () => {
+                finalBtn.disabled = input.value.trim() !== (groupData.name || '');
+            });
+            finalBtn.addEventListener('click', async () => {
+                if (input.value.trim() !== (groupData.name || '')) return;
+                if (!confirm('Последнее подтверждение: удалить группу «' + groupData.name + '» навсегда?')) return;
+                const gid = currentUserData.groupId;
+                if (!gid) return;
+                finalBtn.disabled = true;
+                try {
+                    const snap = await getDocs(query(collection(db, 'users'), where('groupId', '==', gid)));
+                    const batch = writeBatch(db);
+                    snap.forEach(d => batch.update(d.ref, { groupId: null, role: null }));
+                    await batch.commit();
+                    await deleteDoc(doc(db, 'groups', gid));
+                    document.getElementById('settingsModal').style.display = 'none';
+                    document.body.style.overflow = '';
+                } catch (e) {
+                    console.error(e);
+                    alert('Не удалось удалить группу: ' + e.message);
+                    finalBtn.disabled = false;
+                }
+            });
+        }
+
+        function renderSettings() {
+            if (!groupData) return;
+            const nameInput = document.getElementById('groupNameInput');
+            nameInput.value = groupData.name || '';
+            nameInput.disabled = !canRenameGroup();
+            document.getElementById('saveGroupNameBtn').style.display = canRenameGroup() ? '' : 'none';
+            document.getElementById('settingsCode').textContent = groupData.code || '—';
+            renderMembersList();
+            renderLogs();
+            renderDeleteSection();
+        }
 
         document.getElementById('settingsBtn').addEventListener('click', () => {
             if (!groupData) return;
-            logsExpanded = false;
+            renderSettings();
             document.getElementById('settingsModal').style.display = 'flex';
             document.body.style.overflow = 'hidden';
-            renderSettings();
         });
         document.getElementById('closeSettingsBtn').addEventListener('click', () => {
             closeAllRoleDropdowns();
             document.getElementById('settingsModal').style.display = 'none';
             document.body.style.overflow = '';
         });
+
         document.getElementById('saveGroupNameBtn').addEventListener('click', async () => {
             if (!canRenameGroup() || !groupData) return;
-            const name = document.getElementById('groupNameInput').value.trim();
-            if (!name) { alert('Введите название'); return; }
-            if (name === groupData.name) return;
-            try { await updateGroupWithLog({ name }, 'переименовал(а) группу в "' + name + '"', 'group'); }
-            catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
-        });
-        document.getElementById('copyCodeBtn').addEventListener('click', () => {
-            if (!groupData) return;
-            navigator.clipboard.writeText(groupData.code || '').then(() => {
-                const b = document.getElementById('copyCodeBtn');
-                b.innerText = 'Скопировано!';
-                setTimeout(() => b.innerText = 'Копировать', 1500);
-            }).catch(() => alert('Не удалось скопировать'));
-        });
-
-        document.querySelectorAll('#logFilters .log-filter-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                logsFilter = btn.dataset.filter;
-                document.querySelectorAll('#logFilters .log-filter-btn').forEach(b => b.classList.toggle('active', b === btn));
-                logsExpanded = false;
-                renderLogs();
-            });
-        });
-
-        function renderSettings() {
-            if (!groupData) return;
-            document.getElementById('groupNameInput').value = groupData.name || '';
-            document.getElementById('settingsCode').textContent = groupData.code || '—';
-            const nameInput = document.getElementById('groupNameInput');
-            nameInput.disabled = !canRenameGroup();
-            document.getElementById('saveGroupNameBtn').disabled = !canRenameGroup();
-            renderMembers();
-            renderLogs();
-            renderDeleteSection();
-        }
-
-        function renderMembers() {
-            const container = document.getElementById('membersList');
-            const myUid = currentUser.uid;
-            const myRole = currentUserData.role;
-            const creatorUid = groupData.creatorUid;
-            const iAmCreator = myUid === creatorUid;
-
-            function getAssignableRoles() {
-                if (iAmCreator) return ['curator', 'leader', 'deputy', 'student'];
-                if (myRole === 'curator') return ['curator', 'leader', 'deputy', 'student'];
-                if (myRole === 'leader') return ['curator', 'deputy', 'student'];
-                return [];
-            }
-            function canEditMemberRole(member) {
-                const isMe = member.uid === myUid;
-                const isTargetCreator = member.uid === creatorUid;
-                if (isMe && iAmCreator) return true;
-                if (iAmCreator) return true;
-                if (myRole === 'curator') return true;
-                if (myRole === 'leader') return !isTargetCreator;
-                return false;
-            }
-            function canRemoveMember(member) {
-                if (member.uid === myUid) return false;
-                const isTargetCreator = member.uid === creatorUid;
-                if (isTargetCreator && !iAmCreator && myRole !== 'curator') return false;
-                if (iAmCreator) return true;
-                if (myRole === 'curator') return true;
-                if (myRole === 'leader') return true;
-                return false;
-            }
-
-            if (membersCache.length === 0) {
-                container.innerHTML = '<div class="empty-hint">Пока нет участников</div>';
-                return;
-            }
-
-            function buildRoleDropdown(uid, currentRole, assignable) {
-                const roles = ['curator', 'leader', 'deputy', 'student'];
-                const optionsHtml = roles.map(r => {
-                    const disabled = !assignable.includes(r) && currentRole !== r;
-                    return `<div class="role-custom-option ${r === currentRole ? 'active' : ''} ${disabled ? 'disabled' : ''}" data-uid="${uid}" data-role="${r}">${ROLE_LABEL[r]}</div>`;
-                }).join('');
-                return `<div class="role-custom-select" data-uid="${uid}">
-                    <div class="role-custom-trigger" data-uid="${uid}" tabindex="0">
-                        <span>${ROLE_LABEL[currentRole]}</span>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-                    </div>
-                    <div class="role-custom-options">${optionsHtml}</div>
-                </div>`;
-            }
-
-            container.innerHTML = membersCache.map(m => {
-                const role = m.role || 'student';
-                const isMe = m.uid === myUid;
-                const isTargetCreator = m.uid === creatorUid;
-                const canEdit = canEditMemberRole(m);
-                const assignable = getAssignableRoles();
-                let controls = '';
-                if (canEdit && assignable.length > 0) {
-                    controls = buildRoleDropdown(m.uid, role, assignable);
-                } else if (isMe) {
-                    controls = '<span class="self-hint">Это вы</span>';
-                }
-                let removeBtn = '';
-                if (canRemoveMember(m)) {
-                    removeBtn = `<button class="member-remove-btn" data-uid="${m.uid}">Исключить</button>`;
-                }
-                const creatorStar = isTargetCreator
-                    ? '<span class="creator-star" title="Создатель группы"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fbbf24" stroke="#fbbf24" stroke-width="1.5" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>'
-                    : '';
-                return `<div class="member-row">
-                    <div class="member-info">
-                        <div class="member-name-line">
-                            <span class="member-name">${escapeHtml(m.fullName || 'Без имени')}${creatorStar}</span>
-                            <span class="role-badge role-${role}">${ROLE_LABEL[role]}</span>
-                        </div>
-                        <div class="member-email">${escapeHtml(m.email || '')} <span class="member-uid">#${(m.uid || '').slice(0, 6)}</span></div>
-                    </div>
-                    <div class="member-actions">${controls}${removeBtn}</div>
-                </div>`;
-            }).join('');
-        }
-
-        function closeAllRoleDropdowns() {
-            document.querySelectorAll('.role-custom-select.open').forEach(s => {
-                s.classList.remove('open');
-                const opts = s.querySelector('.role-custom-options');
-                if (opts) opts.style.display = 'none';
-            });
-        }
-
-        function renderLogs() {
-            const container = document.getElementById('logsList');
-            const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
-            let allLogs = ((groupData.logs) || [])
-                .filter(l => {
-                    const t = new Date(l.atISO).getTime();
-                    return !isNaN(t) && t > sevenDaysAgoMs;
-                });
-            if (logsFilter !== 'all') {
-                allLogs = allLogs.filter(l => (l.category || 'group') === logsFilter);
-            }
-            allLogs.sort((a, b) => new Date(b.atISO).getTime() - new Date(a.atISO).getTime());
-            if (allLogs.length === 0) {
-                container.innerHTML = '<div class="empty-hint">Нет записей за последнюю неделю по этому фильтру</div>';
-                return;
-            }
-            const toShow = logsExpanded ? allLogs : allLogs.slice(0, 3);
-            let html = toShow.map(l => {
-                const cat = l.category || 'group';
-                const catLabel = CATEGORY_LABEL[cat] || 'Событие';
-                const catClass = CATEGORY_CLASS[cat] || 'log-cat-group';
-                return `<div class="log-row">
-                    <div class="log-time">${escapeHtml(l.atDisplay || formatDateTime(l.atISO))}</div>
-                    <div class="log-text"><span class="log-cat ${catClass}">${catLabel}</span><strong>${escapeHtml(l.byName || '?')}</strong><span class="log-role">(${ROLE_LABEL[l.byRole] || '—'})</span> ${escapeHtml(l.action || '')}</div>
-                </div>`;
-            }).join('');
-            if (allLogs.length > 3) {
-                html += `<button class="settings-btn secondary" id="toggleLogsBtn" style="margin-top:8px;width:100%;padding:10px;font-size:13px;">${logsExpanded ? 'Свернуть логи' : 'Показать все логи (' + allLogs.length + ')'}</button>`;
-            }
-            container.innerHTML = html;
-            const toggleBtn = document.getElementById('toggleLogsBtn');
-            if (toggleBtn) {
-                toggleBtn.addEventListener('click', () => {
-                    logsExpanded = !logsExpanded;
-                    renderLogs();
-                });
-            }
-        }
-
-        function renderDeleteSection() {
-            const container = document.getElementById('deleteSection');
-            if (!groupData || !currentUserData) { container.innerHTML = ''; return; }
-            const myRole = currentUserData.role;
-            const myUid = currentUser.uid;
-            const deleteReq = groupData.deleteRequest;
-            const isAuthorized = ['curator', 'leader', 'deputy'].includes(myRole);
-            const isRequester = deleteReq && deleteReq.requestedByUid === myUid;
-            if (!isAuthorized && !isRequester) { container.innerHTML = ''; return; }
-            if (!deleteReq) {
-                container.innerHTML = `<div class="settings-section-title" style="color:#fca5a5;">Опасная зона</div>
-                    <button class="settings-btn" id="requestDeleteBtn" style="background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.35);padding:12px;font-size:14px;width:100%;">Удалить группу</button>`;
-                document.getElementById('requestDeleteBtn').addEventListener('click', requestDeleteGroup);
-                return;
-            }
-            let html = `<div class="settings-section-title" style="color:#fca5a5;">Опасная зона</div>`;
-            html += `<div class="delete-banner"><strong>Запрошено удаление группы</strong><br>Инициатор: ${escapeHtml(deleteReq.requestedByName || '—')}. Требуется подтверждение второго руководителя.</div>`;
-            if (isRequester) {
-                html += `<div style="color:var(--muted);font-size:12px;margin-bottom:8px;">Ожидается подтверждение второго руководителя.</div>`;
-                html += `<button class="settings-btn" id="cancelDeleteBtn" style="background:rgba(51,65,85,0.7);color:var(--text);border:1px solid var(--border);padding:12px;font-size:14px;width:100%;">Отменить удаление</button>`;
-                container.innerHTML = html;
-                document.getElementById('cancelDeleteBtn').addEventListener('click', cancelDeleteRequest);
-            } else if (isAuthorized) {
-                html += `<button class="settings-btn" id="confirmDeleteBtn" style="background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.35);padding:12px;font-size:14px;width:100%;margin-bottom:8px;">Подтвердить удаление группы</button>`;
-                html += `<button class="settings-btn" id="rejectDeleteBtn" style="background:rgba(51,65,85,0.7);color:var(--text);border:1px solid var(--border);padding:12px;font-size:14px;width:100%;">Отклонить</button>`;
-                container.innerHTML = html;
-                document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDeleteGroup);
-                document.getElementById('rejectDeleteBtn').addEventListener('click', cancelDeleteRequest);
-            } else container.innerHTML = html;
-        }
-
-        async function requestDeleteGroup() {
-            if (!['curator', 'leader', 'deputy'].includes(currentUserData.role)) return;
-            if (!confirm('Вы точно уверены, что хотите удалить группу? Для окончательного удаления потребуется подтверждение ещё одного участника (куратора, старосты или зама).')) return;
+            const newName = document.getElementById('groupNameInput').value.trim();
+            if (!newName) { alert('Введите название группы'); return; }
+            if (newName === groupData.name) return;
+            const oldName = groupData.name || '';
             try {
-                await updateGroupWithLog({
-                    deleteRequest: { requestedByUid: currentUser.uid, requestedByName: currentUserData.fullName, requestedAt: new Date().toISOString() }
-                }, 'запросил(а) удаление группы', 'group');
-            } catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
-        }
-        async function cancelDeleteRequest() {
-            if (!groupData || !groupData.deleteRequest) return;
-            try { await updateGroupWithLog({ deleteRequest: null }, 'отменил(а) запрос на удаление группы', 'group'); }
-            catch (e) { console.error(e); alert('Не удалось: ' + e.message); }
-        }
-        async function confirmDeleteGroup() {
-            if (!groupData || !groupData.deleteRequest) return;
-            if (!['curator', 'leader', 'deputy'].includes(currentUserData.role)) return;
-            if (currentUser.uid === groupData.deleteRequest.requestedByUid) {
-                alert('Вы инициатор — нужно подтверждение от другого участника');
-                return;
-            }
-            if (!confirm('Подтвердить безвозвратное удаление группы для всех участников?')) return;
-            const gid = currentUserData.groupId;
+                await updateGroupWithLog({ name: newName }, 'переименовал(а) группу: ' + oldName + ' → ' + newName, 'group');
+            } catch (e) { console.error(e); alert('Не удалось сохранить: ' + e.message); }
+        });
+
+        document.getElementById('copyCodeBtn').addEventListener('click', async () => {
+            if (!groupData || !groupData.code) return;
+            const btn = document.getElementById('copyCodeBtn');
+            const original = btn.textContent;
             try {
-                const usersSnap = await getDocs(query(collection(db, 'users'), where('groupId', '==', gid)));
-                const batch = writeBatch(db);
-                usersSnap.forEach(u => batch.update(u.ref, { groupId: null, role: null }));
-                await batch.commit();
-                await deleteDoc(doc(db, 'groups', gid));
-            } catch (e) { console.error(e); alert('Не удалось удалить группу: ' + e.message); }
+                await navigator.clipboard.writeText(groupData.code);
+                btn.textContent = 'Скопировано!';
+                setTimeout(() => btn.textContent = original, 1500);
+            } catch (e) { console.error(e); alert('Не удалось скопировать'); }
+        });
+
+        /* ==================== СОЗДАНИЕ / ВХОД В ГРУППУ ==================== */
+
+        function generateGroupCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let s = '';
+            for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+            return s;
         }
-
-        // ===== Обработчик клика по списку участников =====
-        document.getElementById('membersList').addEventListener('click', async (e) => {
-            // 1. Открытие/закрытие кастомного дропдауна роли
-            const trigger = e.target.closest('.role-custom-trigger');
-            if (trigger) {
-                e.stopPropagation();
-                const select = trigger.closest('.role-custom-select');
-                const options = select.querySelector('.role-custom-options');
-                const isOpen = select.classList.contains('open');
-                closeAllRoleDropdowns();
-                if (!isOpen) {
-                    const rect = trigger.getBoundingClientRect();
-                    select.classList.add('open');
-                    options.style.display = 'block';
-                    const optHeight = options.scrollHeight;
-                    const spaceBelow = window.innerHeight - rect.bottom;
-                    if (spaceBelow < optHeight + 10) options.style.top = (rect.top - optHeight - 4) + 'px';
-                    else options.style.top = (rect.bottom + 4) + 'px';
-                    options.style.left = rect.left + 'px';
-                    options.style.minWidth = Math.max(rect.width, 130) + 'px';
-                }
-                return;
-            }
-
-            // 2. Выбор роли в дропдауне
-            const opt = e.target.closest('.role-custom-option');
-            if (opt) {
-                e.stopPropagation();
-                if (opt.classList.contains('disabled')) return;
-                const uid = opt.dataset.uid;
-                const newRole = opt.dataset.role;
-                closeAllRoleDropdowns();
-                const member = membersCache.find(x => x.uid === uid);
-                if (!member || member.role === newRole) return;
-                try {
-                    await updateDoc(doc(db, 'users', uid), { role: newRole });
-                    if (groupData) {
-                        const savedRoles = Object.assign({}, groupData.savedRoles || {}, { [uid]: newRole });
-                        await updateGroupWithLog({ savedRoles }, 'изменил(а) роль ' + (member.fullName || uid) + ' на "' + ROLE_LABEL[newRole] + '"', 'members');
-                    }
-                } catch (err) { console.error(err); alert('Не удалось изменить роль: ' + err.message); }
-                return;
-            }
-
-            // 3. Исключение участника
-            const btn = e.target.closest('.member-remove-btn');
-            if (btn) {
-                const uid = btn.dataset.uid;
-                const m = membersCache.find(x => x.uid === uid);
-                if (!m) return;
-
-                // Подтверждение с именем и почтой
-                const displayName = m.fullName || 'Без имени';
-                const displayEmail = m.email || 'без почты';
-                if (!confirm('Вы точно уверены, что хотите исключить из группы участника ' + displayName + ' (' + displayEmail + ')?')) return;
-
-                try {
-                    // 1) Удаляем его роль из savedRoles (а не перезаписываем)
-                    //    + пишем лог — одним обновлением документа группы
-                    const savedRoles = Object.assign({}, groupData.savedRoles || {});
-                    delete savedRoles[uid];
-
-                    await updateGroupWithLog(
-                        { savedRoles },
-                        'исключил(а) из группы участника ' + displayName,
-                        'members'
-                    );
-
-                    // 2) Сбрасываем у него groupId и role —
-                    //    у него на устройстве мгновенно откроется экран выбора/создания группы
-                    await updateDoc(doc(db, 'users', uid), { groupId: null, role: null });
-                } catch (err) {
-                    console.error(err);
-                    alert('Не удалось исключить участника: ' + err.message);
-                }
-            }
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.role-custom-select')) closeAllRoleDropdowns();
-        });
-        window.addEventListener('scroll', closeAllRoleDropdowns, { passive: true });
 
         document.getElementById('createGroupCard').addEventListener('click', () => {
-            document.getElementById('createGroupError').style.display = 'none';
             document.getElementById('createGroupName').value = '';
-            document.querySelector('input[name="createRole"][value="leader"]').checked = true;
+            document.getElementById('createGroupError').style.display = 'none';
+            const leaderRadio = document.querySelector('input[name="createRole"][value="leader"]');
+            if (leaderRadio) leaderRadio.checked = true;
             document.getElementById('createGroupModal').style.display = 'flex';
         });
         document.getElementById('closeCreateGroupBtn').addEventListener('click', () => {
             document.getElementById('createGroupModal').style.display = 'none';
         });
         document.getElementById('createGroupSubmit').addEventListener('click', async () => {
-            const errBox = document.getElementById('createGroupError');
-            errBox.style.display = 'none';
+            if (!currentUser || !currentUserData) return;
             const name = document.getElementById('createGroupName').value.trim();
-            const role = document.querySelector('input[name="createRole"]:checked').value;
-            if (!name) { errBox.textContent = 'Введите название группы'; errBox.style.display = 'block'; return; }
+            const errEl = document.getElementById('createGroupError');
             const btn = document.getElementById('createGroupSubmit');
+            errEl.style.display = 'none';
+            if (!name) {
+                errEl.textContent = 'Введите название группы.';
+                errEl.style.display = 'block';
+                return;
+            }
+            const roleRadio = document.querySelector('input[name="createRole"]:checked');
+            const role = roleRadio ? roleRadio.value : 'leader';
             btn.disabled = true;
-            btn.textContent = 'Создаём…';
             try {
-                const code = await generateUniqueCode();
-                const newGroupRef = doc(collection(db, 'groups'));
-                const groupId = newGroupRef.id;
+                let code = null;
+                for (let i = 0; i < 5; i++) {
+                    const candidate = generateGroupCode();
+                    const existing = await getDocs(query(collection(db, 'groups'), where('code', '==', candidate), limit(1)));
+                    if (existing.empty) { code = candidate; break; }
+                }
+                if (!code) throw new Error('Не удалось подобрать код, попробуйте ещё раз');
+                const ref = doc(collection(db, 'groups'));
                 const now = new Date();
-                const initialLog = {
-                    atISO: now.toISOString(),
-                    atDisplay: formatDateTime(now),
-                    byUid: currentUser.uid,
-                    byName: currentUserData.fullName,
-                    byRole: role,
-                    action: 'создал(а) группу "' + name + '" с кодом ' + code,
-                    category: 'group'
-                };
-                await setDoc(newGroupRef, {
+                await setDoc(ref, {
                     name: name,
                     code: code,
-                    createdBy: currentUser.uid,
                     creatorUid: currentUser.uid,
-                    createdAt: serverTimestamp(),
                     students: [],
                     attendance: {},
-                    holidays: [],
                     excused: {},
-                    savedRoles: { [currentUser.uid]: role },
-                    logs: [initialLog]
+                    holidays: [],
+                    savedRoles: {},
+                    logs: [{
+                        atISO: now.toISOString(),
+                        atDisplay: formatDateTime(now),
+                        byUid: currentUser.uid,
+                        byName: currentUserData.fullName,
+                        byRole: role,
+                        action: 'создал(а) группу «' + name + '»',
+                        category: 'group'
+                    }],
+                    createdAt: serverTimestamp()
                 });
-                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: groupId, role: role });
+                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: ref.id, role: role });
                 document.getElementById('createGroupModal').style.display = 'none';
             } catch (e) {
                 console.error(e);
-                errBox.textContent = 'Ошибка: ' + e.message;
-                errBox.style.display = 'block';
+                errEl.textContent = 'Не удалось создать группу: ' + e.message;
+                errEl.style.display = 'block';
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Создать группу';
             }
         });
 
-        function generateCode() {
-            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-            let code = '';
-            for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-            return code;
-        }
-        async function generateUniqueCode() {
-            for (let attempt = 0; attempt < 20; attempt++) {
-                const code = generateCode();
-                const q = query(collection(db, 'groups'), where('code', '==', code), limit(1));
-                const snap = await getDocs(q);
-                if (snap.empty) return code;
-            }
-            throw new Error('Не удалось сгенерировать код');
-        }
-
         document.getElementById('joinGroupCard').addEventListener('click', () => {
-            document.getElementById('joinGroupError').style.display = 'none';
             document.getElementById('joinGroupCode').value = '';
+            document.getElementById('joinGroupError').style.display = 'none';
             document.getElementById('joinGroupModal').style.display = 'flex';
         });
         document.getElementById('closeJoinGroupBtn').addEventListener('click', () => {
@@ -1897,92 +1905,61 @@
             e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
         });
         document.getElementById('joinGroupSubmit').addEventListener('click', async () => {
-            const errBox = document.getElementById('joinGroupError');
-            errBox.style.display = 'none';
+            if (!currentUser || !currentUserData) return;
             const code = document.getElementById('joinGroupCode').value.trim().toUpperCase();
+            const errEl = document.getElementById('joinGroupError');
+            const btn = document.getElementById('joinGroupSubmit');
+            errEl.style.display = 'none';
             if (code.length !== 6) {
-                errBox.textContent = 'Код должен состоять из 6 символов';
-                errBox.style.display = 'block';
+                errEl.textContent = 'Код должен состоять из 6 символов.';
+                errEl.style.display = 'block';
                 return;
             }
-            const btn = document.getElementById('joinGroupSubmit');
             btn.disabled = true;
-            btn.textContent = 'Подключаемся…';
             try {
-                const q = query(collection(db, 'groups'), where('code', '==', code), limit(1));
-                const snap = await getDocs(q);
-                if (snap.empty) {
-                    errBox.textContent = 'Группа с таким кодом не найдена';
-                    errBox.style.display = 'block';
-                    return;
-                }
-                const groupRef = snap.docs[0].ref;
-                const groupId = groupRef.id;
-                const gSnap = await getDoc(groupRef);
-                const gData = gSnap.data() || {};
-                const savedRoles = Object.assign({}, gData.savedRoles || {});
-                let assignedRole = 'student';
-                let roleRestored = false;
-                if (currentUser.uid === gData.creatorUid) {
-                    assignedRole = savedRoles[currentUser.uid] || 'leader';
-                    roleRestored = true;
-                } else if (savedRoles[currentUser.uid]) {
-                    assignedRole = savedRoles[currentUser.uid];
-                    roleRestored = true;
-                } else {
-                    savedRoles[currentUser.uid] = 'student';
-                }
-                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: groupId, role: assignedRole });
+                const snap = await getDocs(query(collection(db, 'groups'), where('code', '==', code), limit(1)));
+                if (snap.empty) throw new Error('Группа с таким кодом не найдена');
+                const gdoc = snap.docs[0];
+                const gid = gdoc.id;
+                const gdata = gdoc.data();
+                const restoredRole = (gdata.savedRoles && gdata.savedRoles[currentUser.uid]) || 'student';
                 const now = new Date();
-                const sevenDaysAgoMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
-                const filtered = (gData.logs || []).filter(l => {
+                const sevenAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+                const logs = (gdata.logs || []).filter(l => {
                     const t = new Date(l.atISO).getTime();
-                    return !isNaN(t) && t > sevenDaysAgoMs;
+                    return !isNaN(t) && t > sevenAgo;
                 });
-                filtered.push({
+                logs.push({
                     atISO: now.toISOString(),
                     atDisplay: formatDateTime(now),
                     byUid: currentUser.uid,
                     byName: currentUserData.fullName,
-                    byRole: assignedRole,
-                    action: 'подключился(ась) к группе' + (roleRestored ? ' (восстановлена прежняя роль: ' + ROLE_LABEL[assignedRole] + ')' : ''),
+                    byRole: restoredRole,
+                    action: 'присоединился(ась) к группе',
                     category: 'members'
                 });
-                while (filtered.length > 200) filtered.shift();
-                await updateDoc(groupRef, { savedRoles, logs: filtered });
+                while (logs.length > 200) logs.shift();
+                await updateDoc(gdoc.ref, { logs: logs });
+                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: gid, role: restoredRole });
                 document.getElementById('joinGroupModal').style.display = 'none';
             } catch (e) {
                 console.error(e);
-                errBox.textContent = 'Ошибка: ' + e.message;
-                errBox.style.display = 'block';
+                errEl.textContent = 'Не удалось войти: ' + e.message;
+                errEl.style.display = 'block';
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Войти в группу';
             }
         });
 
-        ['monthlyModal','helpModal','transferModal','excusedModal','settingsModal','createGroupModal','joinGroupModal','logoutModal'].forEach(id => {
-            const el = document.getElementById(id);
-            el.addEventListener('click', (e) => {
-                if (e.target === el) {
-                    el.style.display = 'none';
-                    if (id !== 'helpModal') document.body.style.overflow = '';
-                    if (id === 'excusedModal') currentExcusedStudentName = null;
-                    if (id === 'settingsModal') closeAllRoleDropdowns();
-                }
-            });
-        });
+        /* ==================== КНОПКА «НАВЕРХ» ==================== */
 
-        (function(){
-            const btn = document.getElementById('scrollTopBtn');
-            if (!btn) return;
-            window.addEventListener('scroll', () => {
-                btn.classList.toggle('visible', window.scrollY > 250);
-            }, { passive: true });
-            btn.addEventListener('click', () => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
-        })();
+        const scrollTopBtn = document.getElementById('scrollTopBtn');
+        window.addEventListener('scroll', () => {
+            scrollTopBtn.classList.toggle('visible', window.scrollY > 300);
+        }, { passive: true });
+        scrollTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
     </script>
 </body>
 </html>
