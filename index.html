@@ -609,13 +609,13 @@
     </script>
 
     <script type="module">
-        import { initializeApp } from './firebase-app.js';
-        import { getAuth, onAuthStateChanged, signOut } from './firebase-auth.js';
+        import { initializeApp } from 'https://jsdelivr.net';
+        import { getAuth, onAuthStateChanged, signOut } from 'https://jsdelivr.net';
         import {
             getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
             collection, query, where, getDocs, limit, serverTimestamp,
             writeBatch, deleteDoc
-        } from './firebase-firestore.js';
+        } from 'https://jsdelivr.net';
 
         const firebaseConfig = {
             apiKey: "AIzaSyBOMA2MeT0gmGvAhUz9otVtlwKqk-f350Y",
