@@ -222,21 +222,21 @@
     </script>
 
     <script type="module">
-        import { initializeApp } from './firebase-app.js';
+        import { initializeApp } from 'https://jsdelivr.net';
         import {
             getAuth,
             onAuthStateChanged,
             signInWithEmailAndPassword,
             createUserWithEmailAndPassword,
             signOut
-        } from './firebase-auth.js';
+        } from 'https://jsdelivr.net';
         import {
             getFirestore,
             doc,
             getDoc,
             setDoc,
             serverTimestamp
-        } from './firebase-firestore.js';
+        } from 'https://jsdelivr.net';
 
         const firebaseConfig = {
             apiKey: "AIzaSyBOMA2MeT0gmGvAhUz9otVtlwKqk-f350Y",
