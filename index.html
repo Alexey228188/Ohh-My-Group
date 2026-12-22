@@ -10,30 +10,66 @@
     <meta name="theme-color" content="#0f172a">
     <style>
         :root {
-            --bg: #0f172a;
-            --card: #1e293b;
-            --text: #f8fafc;
-            --muted: #94a3b8;
-            --accent: #3b82f6;
-            --green: #10b981;
-            --red: #ef4444;
-            --yellow: #f59e0b;
-            --purple: #a855f7;
-            --border: #334155;
+            --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+            --accent: #3b82f6; --green: #10b981; --red: #ef4444; --yellow: #f59e0b;
+            --purple: #a855f7; --border: #334155;
         }
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; padding-bottom: 40px; }
 
-        .loading-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: var(--bg); color: var(--muted); font-size: 14px; z-index: 100; }
-        .spinner { width: 42px; height: 42px; border-radius: 50%; border: 3px solid rgba(59,130,246,0.2); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+        .loading-screen {
+            position: fixed; inset: 0; z-index: 100;
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px;
+            background-color: var(--bg);
+            background-image:
+                radial-gradient(ellipse at center, rgba(59, 130, 246, 0.12), transparent 62%),
+                linear-gradient(rgba(59, 130, 246, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.05) 1px, transparent 1px);
+            background-size: 100% 100%, 44px 44px, 44px 44px;
+            background-attachment: fixed;
+        }
+        .loading-card {
+            width: 100%; max-width: 340px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 30px 24px 26px;
+            display: flex; flex-direction: column; align-items: center; gap: 16px;
+            box-shadow: 0 24px 70px rgba(0,0,0,0.55), 0 0 0 1px rgba(59,130,246,0.06), inset 0 1px 0 rgba(255,255,255,0.04);
+        }
+        .loading-icon {
+            width: 56px; height: 56px; border-radius: 16px;
+            background: linear-gradient(135deg, rgba(59,130,246,0.20), rgba(129,140,248,0.10));
+            border: 1px solid rgba(125,211,252,0.22);
+            color: var(--accent);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 24px rgba(59,130,246,0.22);
+        }
+        .loading-body { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+        .loading-spinner {
+            width: 44px; height: 44px; border-radius: 50%;
+            border: 3px solid rgba(59,130,246,0.15);
+            border-top-color: var(--accent);
+            border-right-color: var(--accent);
+            animation: spin 0.85s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+        }
         @keyframes spin { to { transform: rotate(360deg); } }
-
-        .error-screen { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 380px; padding: 0 20px; }
-        .error-screen .error-icon { color: var(--yellow); margin-bottom: 16px; }
-        .error-screen .error-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
-        .error-screen .error-desc { font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 24px; }
-        .error-screen .error-btn { background: var(--accent); color: #fff; border: none; padding: 12px 24px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
-        .error-screen .error-btn:active { opacity: 0.85; }
+        .loading-title { font-size: 15px; font-weight: 700; color: var(--text); text-align: center; }
+        .loading-status { font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
+        .loading-error { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; text-align: center; }
+        .loading-error-icon { color: var(--yellow); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+        .loading-error-title { font-size: 15px; font-weight: 700; color: var(--text); }
+        .loading-error-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+        .loading-retry-btn {
+            margin-top: 6px;
+            background: var(--accent); color: #fff; border: none;
+            padding: 11px 22px; border-radius: 10px;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            box-shadow: 0 4px 14px rgba(59,130,246,0.35);
+        }
+        .loading-retry-btn:hover { opacity: 0.92; }
+        .loading-retry-btn:active { transform: scale(0.98); }
 
         .account-bar { display: flex; justify-content: space-between; align-items: center; background: var(--card); padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
         .account-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -50,17 +86,118 @@
         .role-deputy { background: rgba(59,130,246,0.15); color: #93c5fd; }
         .role-student { background: rgba(148,163,184,0.15); color: #cbd5e1; }
 
-        #noGroupView { max-width: 900px; margin: 0 auto; padding: 32px 8px; }
-        .no-group-hero { text-align: center; margin-bottom: 32px; }
-        .no-group-hero h2 { font-size: 26px; margin: 0 0 8px; font-weight: 700; }
-        .no-group-hero p { color: var(--muted); margin: 0; font-size: 15px; }
-        .no-group-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-        @media (max-width: 600px) { .no-group-grid { grid-template-columns: 1fr; } .no-group-hero h2 { font-size: 22px; } }
-        .no-group-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 28px 22px; text-align: center; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-        .no-group-card:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 12px 30px rgba(59,130,246,0.18); }
-        .no-group-card-icon { width: 56px; height: 56px; border-radius: 14px; background: rgba(59,130,246,0.12); color: var(--accent); display: flex; align-items: center; justify-content: center; }
-        .no-group-card h3 { margin: 0; font-size: 17px; font-weight: 700; }
-        .no-group-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+        /* === НОВЫЙ экран «Нет в группе» === */
+        .no-group-wrap {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 24px 28px;
+            position: relative;
+            border-radius: 24px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            background-color: var(--card);
+            background-image:
+                radial-gradient(ellipse 620px 420px at 50% 22%, rgba(59,130,246,0.14), transparent 70%),
+                linear-gradient(rgba(59,130,246,0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59,130,246,0.05) 1px, transparent 1px);
+            background-size: 100% 100%, 44px 44px, 44px 44px;
+        }
+        .no-group-hero { text-align: center; margin-bottom: 30px; position: relative; z-index: 1; }
+        .no-group-hero-badge {
+            width: 76px; height: 76px;
+            border-radius: 22px;
+            margin: 0 auto 16px;
+            display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, rgba(59,130,246,0.22), rgba(129,140,248,0.10));
+            border: 1px solid rgba(125,211,252,0.28);
+            color: var(--accent);
+            box-shadow: 0 0 34px rgba(59,130,246,0.28), inset 0 1px 0 rgba(255,255,255,0.08);
+        }
+        .no-group-hero h2 { font-size: 26px; margin: 0 0 10px; font-weight: 700; line-height: 1.25; }
+        .no-group-hero h2 #welcomeName { color: #93c5fd; }
+        .no-group-hero p { color: var(--muted); margin: 0 auto; font-size: 14.5px; max-width: 520px; line-height: 1.55; }
+        .no-group-hero p strong { color: var(--text); }
+        .no-group-status {
+            display: inline-flex; align-items: center; gap: 6px;
+            margin-top: 12px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(59,130,246,0.12);
+            border: 1px solid rgba(59,130,246,0.3);
+            color: #93c5fd;
+            font-size: 12px; font-weight: 600;
+        }
+        .no-group-status-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 8px rgba(34,197,94,0.8);
+        }
+
+        .no-group-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; position: relative; z-index: 1; }
+        @media (max-width: 600px) { .no-group-grid { grid-template-columns: 1fr; } .no-group-hero h2 { font-size: 22px; } .no-group-wrap { padding: 28px 16px 22px; } }
+
+        .no-group-card {
+            background: rgba(15,23,42,0.6);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+        .no-group-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at top, rgba(59,130,246,0.14), transparent 65%);
+            opacity: 0;
+            transition: opacity 0.25s;
+            pointer-events: none;
+        }
+        .no-group-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-4px);
+            box-shadow: 0 14px 42px rgba(59,130,246,0.22);
+            background: rgba(30,41,59,0.85);
+        }
+        .no-group-card:hover::before { opacity: 1; }
+        .no-group-card:active { transform: translateY(-2px) scale(0.99); }
+        .no-group-card-icon {
+            width: 60px; height: 60px;
+            border-radius: 16px;
+            background: rgba(59,130,246,0.14);
+            border: 1px solid rgba(59,130,246,0.22);
+            color: var(--accent);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 22px rgba(59,130,246,0.18);
+            transition: transform 0.25s;
+        }
+        .no-group-card:hover .no-group-card-icon { transform: scale(1.06); }
+        .no-group-card h3 { margin: 0; font-size: 17px; font-weight: 700; color: var(--text); }
+        .no-group-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+        .no-group-hint {
+            margin-top: 24px;
+            padding: 12px 16px;
+            background: rgba(59,130,246,0.07);
+            border: 1px solid rgba(59,130,246,0.22);
+            border-radius: 12px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 13px;
+            color: #93c5fd;
+            line-height: 1.5;
+            position: relative;
+            z-index: 1;
+        }
+        .no-group-hint svg { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
 
         .header { background: var(--card); padding: 16px; border-radius: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
         .group-name-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
@@ -106,7 +243,7 @@
         .lessons-grid { display: flex; gap: 6px; flex-wrap: wrap; }
         .lesson-btn { flex: 1; min-width: 38px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-weight: 700; font-size: 14px; transition: 0.15s; cursor: pointer; }
         .lesson-btn.active { background: var(--green); color: #052e16; border-color: var(--green); }
-        .lesson-btn.rv { min-width: 46px; }
+        .lesson-btn.rv { min-width: 58px; }
         .read-only .lesson-btn { cursor: default; }
         .read-only .add-box, .read-only .transfer-section, .read-only .holiday-toggle, .read-only .student-actions { display: none !important; }
 
@@ -224,35 +361,26 @@
         .member-remove-btn:hover { background: rgba(239,68,68,0.25); }
         .member-row .self-hint { font-size: 11px; color: var(--muted); font-style: italic; }
 
-        /* === Мобильная компоновка карточки участника === */
+        .member-status { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(148,163,184,0.12); color: var(--muted); flex-shrink: 0; white-space: nowrap; }
+        .member-status .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+        .member-status.status-online { background: rgba(34,197,94,0.14); color: #86efac; }
+        .member-status.status-online .status-dot { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,0.8); }
+        .member-status.status-away { background: rgba(245,158,11,0.14); color: #fcd34d; }
+        .member-status.status-away .status-dot { background: #f59e0b; }
+        .member-status.status-offline { background: rgba(100,116,139,0.14); color: #94a3b8; }
+        .member-status.status-offline .status-dot { background: #64748b; }
+
         @media (max-width: 600px) {
-            .member-row {
-                flex-direction: column;
-                align-items: stretch;
-                gap: 10px;
-            }
+            .member-row { flex-direction: column; align-items: stretch; gap: 10px; }
             .member-info { width: 100%; }
             .member-email { word-break: break-all; overflow-wrap: anywhere; }
-            .member-actions {
-                width: 100%;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                flex-wrap: wrap;
-            }
+            .member-actions { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
             .member-actions .role-badge { flex-shrink: 0; }
             .role-custom-select { flex: 1 1 120px; min-width: 0; max-width: 100%; }
             .role-custom-trigger { width: 100%; }
             .role-custom-options { min-width: 150px; max-width: calc(100vw - 16px); }
             .member-remove-btn { flex-shrink: 0; }
         }
-        #membersList {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        }
-
 
         .creator-star { display: inline-flex; align-items: center; margin-left: 4px; vertical-align: middle; filter: drop-shadow(0 0 2px rgba(251,191,36,0.45)); cursor: help; }
 
@@ -308,25 +436,40 @@
         ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
         ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
         * { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); }
-        
     </style>
 </head>
 <body>
 
     <div id="loadingScreen" class="loading-screen">
-        <div class="spinner"></div>
-        <div>Проверка доступа…</div>
-    </div>
-
-    <div id="errorScreen" class="loading-screen error-screen" style="display:none;">
-        <svg class="error-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-            <line x1="12" y1="9" x2="12" y2="13"></line>
-            <line x1="12" y1="17" x2="12.01" y2="17"></line>
-        </svg>
-        <div class="error-title">Нет связи с сервером базы данных</div>
-        <div class="error-desc">Проверьте интернет или обновите страницу.</div>
-        <button class="error-btn" onclick="window.location.reload()">Обновить</button>
+        <div class="loading-card">
+            <div class="loading-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                </svg>
+            </div>
+            <div id="loadingBody" class="loading-body">
+                <div class="loading-spinner"></div>
+                <div class="loading-title">Проверка доступа…</div>
+                <div class="loading-status" id="loadingStatus">Проверка сессии...</div>
+            </div>
+            <div id="loadingError" class="loading-error" style="display:none;">
+                <div class="loading-error-icon">
+                    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="1" y1="1" x2="23" y2="23"/>
+                        <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
+                        <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
+                        <path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
+                        <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
+                        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+                        <line x1="12" y1="20" x2="12.01" y2="20"/>
+                    </svg>
+                </div>
+                <div class="loading-error-title">Плохое соединение с интернетом</div>
+                <div class="loading-error-desc">Не удалось связаться с сервером. Проверьте сеть и попробуйте снова.</div>
+                <button class="loading-retry-btn" id="retryBtn" onclick="if (window.__retryFullCheck) window.__retryFullCheck(); else location.reload();">Повторить подключение</button>
+            </div>
+        </div>
     </div>
 
     <div id="app" style="display:none;">
@@ -347,25 +490,52 @@
             </div>
         </div>
 
+        <!-- === НОВЫЙ стильный экран «Нет в группе» === -->
         <div id="noGroupView" style="display:none;">
-            <div class="no-group-hero">
-                <h2>Добро пожаловать, <span id="welcomeName">друг</span>!</h2>
-                <p>Вы пока не состоите ни в одной группе. Создайте новую или присоединитесь по коду.</p>
-            </div>
-            <div class="no-group-grid">
-                <div class="no-group-card" id="createGroupCard">
-                    <div class="no-group-card-icon">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+            <div class="no-group-wrap">
+                <div class="no-group-hero">
+                    <div class="no-group-hero-badge">
+                        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                        </svg>
                     </div>
-                    <h3>Создать список группы</h3>
-                    <p>Придумайте название и выберите свою роль — вы получите уникальный код для одногруппников.</p>
+                    <h2>Добро пожаловать, <span id="welcomeName">друг</span>!</h2>
+                    <p>Вы вошли как <strong id="welcomeRole">пользователь</strong>. Чтобы начать вести журнал, выберите действие ниже.</p>
+                    <div class="no-group-status">
+                        <span class="no-group-status-dot"></span>
+                        <span>Аккаунт активен</span>
+                    </div>
                 </div>
-                <div class="no-group-card" id="joinGroupCard">
-                    <div class="no-group-card-icon">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                <div class="no-group-grid">
+                    <div class="no-group-card" id="createGroupCard">
+                        <div class="no-group-card-icon">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                        </div>
+                        <h3>Создать новую группу</h3>
+                        <p>Для старост и кураторов: создайте список учеников и получите 6-значный код и ссылку для приглашения.</p>
                     </div>
-                    <h3>Подключиться к группе</h3>
-                    <p>Введите 6-значный код от старосты или куратора, чтобы присоединиться.</p>
+                    <div class="no-group-card" id="joinGroupCard">
+                        <div class="no-group-card-icon">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                                <polyline points="10 17 15 12 10 7"/>
+                                <line x1="15" y1="12" x2="3" y2="12"/>
+                            </svg>
+                        </div>
+                        <h3>Подключиться к группе</h3>
+                        <p>Для учеников и замов: введите 6-значный код от старосты, чтобы смотреть расписание и посещаемость.</p>
+                    </div>
+                </div>
+                <div class="no-group-hint">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="12" y1="16" x2="12" y2="12"/>
+                        <line x1="12" y1="8" x2="12.01" y2="8"/>
+                    </svg>
+                    <span>Если у вас есть ссылка-приглашение от старосты, просто перейдите по ней — система сама подключит вас к нужной группе.</span>
                 </div>
             </div>
         </div>
@@ -540,10 +710,13 @@
                     </div>
                 </div>
                 <div class="settings-section">
-                    <div class="settings-section-title">Код группы</div>
+                    <div class="settings-section-title">Код и приглашение</div>
                     <div class="settings-row">
                         <div class="code-display" id="settingsCode">—</div>
                         <button class="settings-btn secondary" id="copyCodeBtn">Копировать</button>
+                    </div>
+                    <div class="settings-row">
+                        <button class="settings-btn" id="copyInviteBtn" style="width:100%;">Скопировать ссылку-приглашение</button>
                     </div>
                 </div>
                 <div class="settings-section">
@@ -613,6 +786,24 @@
         </div>
     </div>
 
+    <!-- === НОВОЕ модальное окно «Вас исключили из группы» === -->
+    <div id="kickedModal" class="modal-overlay">
+        <div class="small-modal">
+            <div class="small-modal-body" style="align-items:center;text-align:center;padding:28px 22px 22px;">
+                <div style="color:var(--yellow);display:flex;align-items:center;justify-content:center;margin-bottom:4px;">
+                    <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                </div>
+                <div class="month-title" style="text-align:center;font-size:17px;flex:0 0 auto;">Вас исключили из группы</div>
+                <div id="kickedText" style="color:var(--muted);font-size:14px;line-height:1.55;text-align:center;"></div>
+                <button class="settings-btn" id="kickedOkBtn" style="width:100%;margin-top:8px;padding:12px;font-size:14px;">Понятно</button>
+            </div>
+        </div>
+    </div>
+
     <button class="scroll-top-btn" id="scrollTopBtn" aria-label="Наверх" title="Наверх">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
     </button>
@@ -622,13 +813,13 @@
             window.__loadingResolved = false;
             window.__loadingTimer = setTimeout(function() {
                 if (!window.__loadingResolved) {
-                    var l = document.getElementById('loadingScreen');
-                    var e = document.getElementById('errorScreen');
-                    if (l) l.style.display = 'none';
-                    if (e) e.style.display = 'flex';
+                    var body = document.getElementById('loadingBody');
+                    var err = document.getElementById('loadingError');
+                    if (body) body.style.display = 'none';
+                    if (err) err.style.display = 'flex';
                     window.__loadingResolved = true;
                 }
-            }, 6000);
+            }, 15000);
             window.__resolveLoading = function() {
                 window.__loadingResolved = true;
                 if (window.__loadingTimer) {
@@ -642,11 +833,13 @@
     <script type="module">
         import { initializeApp } from './firebase-app.js';
         import { getAuth, onAuthStateChanged, signOut } from './firebase-auth.js';
-        import {
+        import * as firestoreNS from './firebase-firestore.js';
+        const {
             getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
             collection, query, where, getDocs, limit, serverTimestamp,
-            writeBatch, deleteDoc
-        } from './firebase-firestore.js';
+            writeBatch, deleteDoc,
+            initializeFirestore, persistentLocalCache, persistentMultipleTabManager
+        } = firestoreNS;
 
         const firebaseConfig = {
             apiKey: "AIzaSyBOMA2MeT0gmGvAhUz9otVtlwKqk-f350Y",
@@ -658,7 +851,16 @@
         };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
-        const db = getFirestore(app);
+
+        let db;
+        try {
+            if (typeof initializeFirestore === 'function' && typeof persistentLocalCache === 'function') {
+                const cacheOpts = {};
+                if (typeof persistentMultipleTabManager === 'function') cacheOpts.tabManager = persistentMultipleTabManager();
+                db = initializeFirestore(app, { localCache: persistentLocalCache(cacheOpts) });
+            }
+        } catch (e) { console.warn('Persistent cache unavailable:', e); }
+        if (!db) db = getFirestore(app);
 
         let currentUser = null;
         let currentUserData = null;
@@ -675,6 +877,10 @@
         let logsExpanded = false;
         let logsFilter = 'all';
         let creatorUidEnsured = false;
+        let heartbeatInterval = null;
+        let checking = false;
+        let initialCheckDone = false;
+        let kickedHandled = false;
 
         const daysOfWeek = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
         const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -682,6 +888,17 @@
         const ROLE_ORDER = { curator: 0, leader: 1, deputy: 2, student: 3 };
         const CATEGORY_LABEL = { attendance: 'Отметки', members: 'Участники и роли', group: 'Группа и список' };
         const CATEGORY_CLASS = { attendance: 'log-cat-attendance', members: 'log-cat-members', group: 'log-cat-group' };
+
+        const RV_LESSON = 'РОВ';
+        const RV_LEGACY = 'Р/В';
+        function normalizeLesson(l) {
+            return (l === RV_LESSON || l === RV_LEGACY) ? RV_LESSON : l;
+        }
+        function isLessonPresent(arr, lesson) {
+            if (!Array.isArray(arr)) return false;
+            const target = normalizeLesson(lesson);
+            return arr.some(x => normalizeLesson(x) === target);
+        }
 
         function getDateKey(date) {
             const y = date.getFullYear();
@@ -702,7 +919,7 @@
         }
         function getLessonsForDay(dayIndex) {
             if (dayIndex === 0) return [];
-            if (dayIndex === 1) return ['Р/В', '1', '2', '3', '4', '5', '6'];
+            if (dayIndex === 1) return [RV_LESSON, '1', '2', '3', '4', '5', '6'];
             return ['1', '2', '3', '4', '5', '6'];
         }
         function canEditJournal() {
@@ -716,17 +933,57 @@
         function canRemoveMembers() { return canManageRoles(); }
         function canRenameGroup() { return canEditJournal(); }
 
+        function withTimeout(promise, ms, message) {
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject({ code: 'timeout', message: message || 'Timeout' }), ms);
+                promise.then(
+                    (v) => { clearTimeout(timer); resolve(v); },
+                    (e) => { clearTimeout(timer); reject(e); }
+                );
+            });
+        }
+        function isNetworkError(e) {
+            if (!e) return false;
+            const code = e.code || '';
+            if (code === 'unavailable' || code === 'network-request-failed' || code === 'deadline-exceeded' || code === 'timeout') return true;
+            const msg = String(e.message || '').toLowerCase();
+            if (msg.includes('network') || msg.includes('offline') || msg.includes('timeout') || msg.includes('failed to get document')) return true;
+            return false;
+        }
+
+        const STATUS_STAGES = {
+            session: 'Проверка сессии...',
+            profile: 'Загрузка профиля...',
+            journal: 'Открываем журнал...',
+            retry: 'Повторное подключение...'
+        };
+        function setLoadingStatus(stage) {
+            const el = document.getElementById('loadingStatus');
+            if (el) el.textContent = STATUS_STAGES[stage] || '';
+        }
+        function showLoadingState() {
+            window.__loadingResolved = false;
+            const body = document.getElementById('loadingBody');
+            const err = document.getElementById('loadingError');
+            if (body) body.style.display = 'flex';
+            if (err) err.style.display = 'none';
+            setLoadingStatus('session');
+        }
+        function showNetworkError() {
+            const body = document.getElementById('loadingBody');
+            const err = document.getElementById('loadingError');
+            if (body) body.style.display = 'none';
+            if (err) err.style.display = 'flex';
+            window.__loadingResolved = true;
+            if (window.__loadingTimer) { clearTimeout(window.__loadingTimer); window.__loadingTimer = null; }
+        }
         function hideLoadingAndShowApp() {
             if (appShown) return;
             appShown = true;
+            window.__loadingResolved = true;
+            if (window.__loadingTimer) { clearTimeout(window.__loadingTimer); window.__loadingTimer = null; }
             document.getElementById('loadingScreen').style.display = 'none';
-            document.getElementById('errorScreen').style.display = 'none';
             document.getElementById('app').style.display = 'block';
-            if (window.__resolveLoading) window.__resolveLoading();
-        }
-        function showErrorScreen() {
-            document.getElementById('loadingScreen').style.display = 'none';
-            document.getElementById('errorScreen').style.display = 'flex';
             if (window.__resolveLoading) window.__resolveLoading();
         }
         function renderAccountBar() {
@@ -742,6 +999,8 @@
             document.getElementById('noGroupView').style.display = 'block';
             document.getElementById('journalView').style.display = 'none';
             document.getElementById('welcomeName').textContent = (currentUserData && currentUserData.fullName) || 'друг';
+            const roleEl = document.getElementById('welcomeRole');
+            if (roleEl) roleEl.textContent = (currentUserData && ROLE_LABEL[currentUserData.role]) || 'пользователь';
         }
         function showJournalView() {
             hideLoadingAndShowApp();
@@ -755,11 +1014,196 @@
             }
         }
 
-        onAuthStateChanged(auth, async (user) => {
-            if (!user) { window.location.replace('./auth.html'); return; }
-            currentUser = user;
+        /* === Уведомление об исключении из группы === */
+        function checkKickedNotif(userData) {
+            if (!userData) { kickedHandled = false; return; }
+            if (!userData.kickedFromGroup) { kickedHandled = false; return; }
+            if (userData.groupId) { kickedHandled = false; return; }
+            if (kickedHandled) return;
+            const modal = document.getElementById('kickedModal');
+            const textEl = document.getElementById('kickedText');
+            if (!modal || !textEl) return;
+            textEl.textContent = 'Руководитель исключил вас из группы «' + userData.kickedFromGroup + '». Вы можете подключиться к другой группе по коду или создать свою.';
+            modal.style.display = 'flex';
+        }
+        document.getElementById('kickedOkBtn').addEventListener('click', async () => {
+            kickedHandled = true;
+            document.getElementById('kickedModal').style.display = 'none';
             try {
-                const snap = await getDoc(doc(db, 'users', user.uid));
+                await updateDoc(doc(db, 'users', currentUser.uid), { kickedFromGroup: null });
+            } catch (e) { console.error('Failed to clear kickedFromGroup:', e); }
+        });
+
+        /* === Пригласительные ссылки === */
+        function buildInviteLink(code) {
+            const path = window.location.pathname.replace(/[^/]*$/, 'index.html');
+            return window.location.origin + path + '?invite=' + encodeURIComponent(code);
+        }
+        (function parseInviteFromUrl() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const code = params.get('invite');
+                if (!code) return;
+                const upper = String(code).trim().toUpperCase();
+                if (/^[A-Z0-9]{6}$/.test(upper)) {
+                    localStorage.setItem('pending_invite_code', upper);
+                }
+                const url = new URL(window.location.href);
+                url.searchParams.delete('invite');
+                window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+            } catch (e) { console.warn('Invite parse failed:', e); }
+        })();
+
+        async function tryJoinByInvite(code) {
+            const upper = String(code || '').trim().toUpperCase();
+            if (!/^[A-Z0-9]{6}$/.test(upper)) {
+                localStorage.removeItem('pending_invite_code');
+                return false;
+            }
+            let snap;
+            try {
+                snap = await withTimeout(
+                    getDocs(query(collection(db, 'groups'), where('code', '==', upper), limit(1))),
+                    12000
+                );
+            } catch (e) { throw e; }
+            if (snap.empty) {
+                localStorage.removeItem('pending_invite_code');
+                return false;
+            }
+            const gdoc = snap.docs[0];
+            const gid = gdoc.id;
+            const gdata = gdoc.data();
+
+            if (currentUserData && currentUserData.groupId === gid) {
+                localStorage.removeItem('pending_invite_code');
+                return true;
+            }
+
+            if (currentUserData && currentUserData.groupId && currentUserData.groupId !== gid) {
+                const ok = confirm('Вы сейчас состоите в другой группе. Перейти в новую группу по приглашению?');
+                if (!ok) {
+                    localStorage.removeItem('pending_invite_code');
+                    return false;
+                }
+                try {
+                    const oldGroupRef = doc(db, 'groups', currentUserData.groupId);
+                    const oldSnap = await getDoc(oldGroupRef);
+                    if (oldSnap.exists()) {
+                        const oldData = oldSnap.data();
+                        const savedRoles = Object.assign({}, oldData.savedRoles || {}, { [currentUser.uid]: currentUserData.role || 'student' });
+                        const sevenAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+                        const oldLogs = (oldData.logs || []).filter(l => {
+                            const t = new Date(l.atISO).getTime();
+                            return !isNaN(t) && t > sevenAgo;
+                        });
+                        const now = new Date();
+                        oldLogs.push({
+                            atISO: now.toISOString(),
+                            atDisplay: formatDateTime(now),
+                            byUid: currentUser.uid,
+                            byName: currentUserData.fullName,
+                            byRole: currentUserData.role || 'student',
+                            action: 'покинул(а) группу по приглашению в другую',
+                            category: 'members'
+                        });
+                        while (oldLogs.length > 200) oldLogs.shift();
+                        await updateDoc(oldGroupRef, { savedRoles, logs: oldLogs });
+                    }
+                } catch (e) { console.warn('Save old role failed:', e); }
+            }
+
+            const restoredRole = (gdata.savedRoles && gdata.savedRoles[currentUser.uid]) || 'student';
+
+            const now = new Date();
+            const sevenAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+            const logs = (gdata.logs || []).filter(l => {
+                const t = new Date(l.atISO).getTime();
+                return !isNaN(t) && t > sevenAgo;
+            });
+            logs.push({
+                atISO: now.toISOString(),
+                atDisplay: formatDateTime(now),
+                byUid: currentUser.uid,
+                byName: currentUserData.fullName,
+                byRole: restoredRole,
+                action: 'присоединился(ась) по приглашению',
+                category: 'members'
+            });
+            while (logs.length > 200) logs.shift();
+
+            await updateDoc(gdoc.ref, { logs });
+            await updateDoc(doc(db, 'users', currentUser.uid), { groupId: gid, role: restoredRole, kickedFromGroup: null });
+
+            currentUserData.groupId = gid;
+            currentUserData.role = restoredRole;
+
+            localStorage.removeItem('pending_invite_code');
+            return true;
+        }
+
+        /* === Онлайн-статус === */
+        function startHeartbeat() {
+            stopHeartbeat();
+            if (!currentUser) return;
+            const beat = async () => {
+                if (!currentUser) return;
+                if (document.hidden) return;
+                try {
+                    await updateDoc(doc(db, 'users', currentUser.uid), {
+                        isOnline: true,
+                        lastSeen: serverTimestamp()
+                    });
+                } catch (e) {}
+            };
+            beat();
+            heartbeatInterval = setInterval(beat, 30000);
+        }
+        function stopHeartbeat() {
+            if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+        }
+        async function markOffline() {
+            if (!currentUser) return;
+            try {
+                await updateDoc(doc(db, 'users', currentUser.uid), {
+                    isOnline: false,
+                    lastSeen: serverTimestamp()
+                });
+            } catch (e) {}
+        }
+        function getMemberStatus(m) {
+            const now = Date.now();
+            let lastSeenMs = 0;
+            if (m.lastSeen) {
+                if (typeof m.lastSeen.toMillis === 'function') lastSeenMs = m.lastSeen.toMillis();
+                else if (m.lastSeen instanceof Date) lastSeenMs = m.lastSeen.getTime();
+                else if (typeof m.lastSeen === 'number') lastSeenMs = m.lastSeen;
+                else if (typeof m.lastSeen.seconds === 'number') lastSeenMs = m.lastSeen.seconds * 1000;
+            }
+            if (m.isOnline && lastSeenMs && (now - lastSeenMs) < 45000) {
+                return { code: 'online', label: 'в сети' };
+            }
+            if (lastSeenMs && (now - lastSeenMs) < 5 * 60 * 1000) {
+                return { code: 'away', label: 'вышел(ла) только что' };
+            }
+            return { code: 'offline', label: 'не в сети' };
+        }
+
+        async function fullCheck() {
+            if (checking) return;
+            checking = true;
+            showLoadingState();
+            setLoadingStatus('session');
+            try {
+                if (typeof auth.authStateReady === 'function') {
+                    try { await withTimeout(auth.authStateReady(), 10000); } catch (_) {}
+                }
+                const user = auth.currentUser;
+                if (!user) { window.location.replace('./auth.html'); return; }
+                currentUser = user;
+
+                setLoadingStatus('profile');
+                const snap = await withTimeout(getDoc(doc(db, 'users', user.uid)), 12000);
                 if (!snap.exists()) {
                     await signOut(auth);
                     window.location.replace('./auth.html');
@@ -767,27 +1211,64 @@
                 }
                 currentUserData = snap.data();
                 renderAccountBar();
+                checkKickedNotif(currentUserData);
+
+                const pending = localStorage.getItem('pending_invite_code');
+                if (pending) {
+                    try {
+                        await tryJoinByInvite(pending);
+                    } catch (e) {
+                        if (isNetworkError(e)) { showNetworkError(); return; }
+                        console.warn('Invite join failed:', e);
+                    }
+                }
+
+                setLoadingStatus('journal');
+
                 if (unsubUserDoc) unsubUserDoc();
                 unsubUserDoc = onSnapshot(doc(db, 'users', user.uid), (s) => {
                     if (!s.exists()) {
                         signOut(auth).then(() => window.location.replace('./auth.html'));
                         return;
                     }
-                    const prevGroupId = currentUserData ? currentUserData.groupId : null;
+                    const prev = currentUserData || {};
+                    const prevGroupId = prev.groupId || null;
                     currentUserData = s.data();
                     renderAccountBar();
-                    if (prevGroupId !== currentUserData.groupId) {
+                    checkKickedNotif(currentUserData);
+                    if (prevGroupId !== (currentUserData.groupId || null)) {
                         handleGroupChange();
                     } else if (groupData) {
-                        showJournalView();
-                        render();
+                        const roleChanged = prev.role !== currentUserData.role;
+                        const nameChanged = prev.fullName !== currentUserData.fullName;
+                        if (roleChanged || nameChanged) {
+                            showJournalView();
+                            render();
+                        }
                     }
                 });
+
                 handleGroupChange();
-            } catch (err) {
-                console.error('Init error:', err);
-                try { await signOut(auth); } catch (_) {}
-                showErrorScreen();
+                startHeartbeat();
+            } catch (e) {
+                if (isNetworkError(e)) { showNetworkError(); return; }
+                console.error('Access check failed:', e);
+                showNetworkError();
+            } finally {
+                checking = false;
+            }
+        }
+
+        window.__retryFullCheck = function() { fullCheck(); };
+
+        onAuthStateChanged(auth, (user) => {
+            if (!user) {
+                window.location.replace('./auth.html');
+                return;
+            }
+            if (!initialCheckDone) {
+                initialCheckDone = true;
+                fullCheck();
             }
         });
 
@@ -909,8 +1390,8 @@
 
             students.forEach((studentName, idx) => {
                 const studentLessons = (attendance[key] && attendance[key][studentName]) || [];
-                const attendedCount = studentLessons.length;
-                const missedCount = totalLessons - attendedCount;
+                const attendedCount = lessons.filter(l => isLessonPresent(studentLessons, l)).length;
+                const missedCount = Math.max(0, totalLessons - attendedCount);
                 const excusedReason = excused[key] && excused[key][studentName];
                 let badgeClass = 'missed-badge';
                 let badgeText = 'Пропущено: ' + missedCount;
@@ -922,8 +1403,8 @@
                     badgeIcon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
                 }
                 let buttonsHtml = lessons.map(l => {
-                    const isActive = studentLessons.indexOf(l) > -1 ? 'active' : '';
-                    const isRv = l === 'Р/В' ? 'rv' : '';
+                    const isActive = isLessonPresent(studentLessons, l) ? 'active' : '';
+                    const isRv = l === RV_LESSON ? 'rv' : '';
                     const dataAttrs = editable ? ' data-student="' + escapeHtml(studentName) + '" data-lesson="' + escapeHtml(l) + '"' : '';
                     return '<button class="lesson-btn ' + isActive + ' ' + isRv + '"' + dataAttrs + '>' + l + '</button>';
                 }).join('');
@@ -946,8 +1427,9 @@
             const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
             let report = 'Посещаемость за ' + dateStr + ':\nВсего пар: ' + totalLessons + '\n\n';
             students.forEach(student => {
-                const attended = (attendance[key] && attendance[key][student]) ? attendance[key][student].length : 0;
-                const missed = totalLessons - attended;
+                const sl = (attendance[key] && attendance[key][student]) || [];
+                const attended = lessons.filter(l => isLessonPresent(sl, l)).length;
+                const missed = Math.max(0, totalLessons - attended);
                 const isExcused = excused[key] && excused[key][student];
                 const unexcused = isExcused ? 0 : missed;
                 report += '• ' + student + ' — был: ' + attended + ' | пропущено: ' + unexcused + (isExcused ? ' (уваж.)' : '') + '\n';
@@ -957,10 +1439,10 @@
             lessons.forEach(l => {
                 let count = 0;
                 students.forEach(student => {
-                    const studentLessons = (attendance[key] && attendance[key][student]) || [];
-                    if (studentLessons.indexOf(l) > -1) count++;
+                    const sl = (attendance[key] && attendance[key][student]) || [];
+                    if (isLessonPresent(sl, l)) count++;
                 });
-                statsText += '• ' + (l === 'Р/В' ? 'Р/В' : l + ' урок') + ': ' + count + ' из ' + students.length + ' чел.\n';
+                statsText += '• ' + (l === RV_LESSON ? RV_LESSON : l + ' урок') + ': ' + count + ' из ' + students.length + ' чел.\n';
             });
             document.getElementById('lessonStatsText').innerText = statsText.trim();
         }
@@ -975,12 +1457,21 @@
             const attendance = JSON.parse(JSON.stringify(groupData.attendance || {}));
             if (!attendance[key]) attendance[key] = {};
             if (!attendance[key][studentName]) attendance[key][studentName] = [];
-            const idx = attendance[key][studentName].indexOf(lesson);
+            const arr = attendance[key][studentName];
+            const target = normalizeLesson(lesson);
+            const present = arr.some(x => normalizeLesson(x) === target);
+            const cleaned = arr.filter(x => normalizeLesson(x) !== target);
             let wasActive;
-            if (idx > -1) { attendance[key][studentName].splice(idx, 1); wasActive = true; }
-            else { attendance[key][studentName].push(lesson); wasActive = false; }
+            if (present) {
+                attendance[key][studentName] = cleaned;
+                wasActive = true;
+            } else {
+                cleaned.push(target);
+                attendance[key][studentName] = cleaned;
+                wasActive = false;
+            }
             const dateStr = currentDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            const lessonLabel = lesson === 'Р/В' ? 'Р/В' : lesson + ' урок';
+            const lessonLabel = lesson === RV_LESSON ? RV_LESSON : lesson + ' урок';
             const action = (wasActive ? 'снял(а) отметку: ' : 'отметил(а) присутствие: ') + studentName + ' — ' + lessonLabel + ' (' + dateStr + ')';
             try { await updateGroupWithLog({ attendance }, action, 'attendance'); }
             catch (e) { console.error(e); alert('Не удалось сохранить: ' + e.message); }
@@ -1191,7 +1682,10 @@
                 document.getElementById('logoutModal').style.display = 'flex';
             } else {
                 if (confirm('Вы точно хотите выйти из аккаунта?')) {
-                    signOut(auth).then(() => window.location.replace('./auth.html'));
+                    markOffline().finally(() => {
+                        stopHeartbeat();
+                        signOut(auth).then(() => window.location.replace('./auth.html'));
+                    });
                 }
             }
         });
@@ -1210,8 +1704,10 @@
             } catch (e) { console.error(e); alert('Не удалось выйти из группы: ' + e.message); }
             document.getElementById('logoutModal').style.display = 'none';
         });
-        document.getElementById('logoutAccountBtn').addEventListener('click', () => {
+        document.getElementById('logoutAccountBtn').addEventListener('click', async () => {
             if (!confirm('Вы точно хотите выйти из аккаунта?')) return;
+            await markOffline();
+            stopHeartbeat();
             signOut(auth).then(() => window.location.replace('./auth.html'));
         });
 
@@ -1225,7 +1721,10 @@
             }
         }, 30000);
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) {
+            if (document.hidden) {
+                markOffline();
+            } else {
+                startHeartbeat();
                 const now = new Date();
                 const todayKey = getDateKey(now);
                 if (todayKey !== lastTodayKey) {
@@ -1235,6 +1734,8 @@
                 }
             }
         });
+        window.addEventListener('beforeunload', () => { markOffline(); });
+        window.addEventListener('pagehide', () => { markOffline(); });
 
         function openMonthlyReport() {
             if (!groupData) return;
@@ -1302,7 +1803,8 @@
                             const dayLessons = getLessonsForDay(cellDate.getDay());
                             if (dayLessons.length > 0) {
                                 const studentLessons = (attendance[key] && attendance[key][student]) || [];
-                                const missed = dayLessons.length - studentLessons.length;
+                                const attendedCount = dayLessons.filter(l => isLessonPresent(studentLessons, l)).length;
+                                const missed = Math.max(0, dayLessons.length - attendedCount);
                                 const reason = (excused[key] && excused[key][student]) || '';
                                 if (missed > 0) {
                                     if (reason) {
@@ -1564,14 +2066,17 @@
         window.addEventListener('scroll', closeAllRoleDropdowns, true);
 
         function getRoleOptionsFor(member) {
-            if (!canManageRoles()) return null;
+            if (!currentUser || !groupData) return null;
             const myUid = currentUser.uid;
-            const myRole = currentUserData.role;
             const creatorUid = groupData.creatorUid;
-            if (member.uid === myUid) {
-                return myUid === creatorUid ? ['curator','leader','deputy','student'] : null;
-            }
-            if (member.uid === creatorUid) return null;
+            const isCreator = !!creatorUid && myUid === creatorUid;
+            const memberIsCreator = !!creatorUid && member.uid === creatorUid;
+
+            if (isCreator) return ['curator','leader','deputy','student'];
+            if (member.uid === myUid) return null;
+            if (memberIsCreator) return null;
+            if (!canManageRoles()) return null;
+            const myRole = currentUserData.role;
             if (myRole === 'curator') return ['curator','leader','deputy','student'];
             if (myRole === 'leader') return ['leader','deputy','student'];
             return null;
@@ -1590,6 +2095,7 @@
                 const role = m.role || 'student';
                 const isCreator = creatorUid && m.uid === creatorUid;
                 const isMe = m.uid === myUid;
+                const status = getMemberStatus(m);
                 const star = isCreator
                     ? '<span class="creator-star" title="Создатель группы"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fbbf24" stroke="#fbbf24" stroke-width="1.2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>'
                     : '';
@@ -1622,7 +2128,10 @@
 
                 html += '<div class="member-row">' +
                     '<div class="member-info">' +
-                        '<div class="member-name-line"><span class="member-name">' + escapeHtml(m.fullName || 'Без имени') + star + selfHint + '</span></div>' +
+                        '<div class="member-name-line">' +
+                            '<span class="member-status status-' + status.code + '"><span class="status-dot"></span><span>' + status.label + '</span></span>' +
+                            '<span class="member-name">' + escapeHtml(m.fullName || 'Без имени') + star + selfHint + '</span>' +
+                        '</div>' +
                         '<span class="member-email">' + emailLine + '</span>' +
                     '</div>' +
                     '<div class="member-actions">' + actionsHtml + '</div>' +
@@ -1632,7 +2141,7 @@
         }
 
         async function changeMemberRole(uid, newRole) {
-            if (!canManageRoles() || !groupData) return;
+            if (!groupData) return;
             const member = membersCache.find(m => m.uid === uid);
             if (!member) return;
             if ((member.role || 'student') === newRole) return;
@@ -1654,7 +2163,11 @@
             try {
                 const savedRoles = Object.assign({}, groupData.savedRoles || {}, { [uid]: member.role || 'student' });
                 await updateGroupWithLog({ savedRoles }, 'исключил(а) участника: ' + (member.fullName || 'Без имени'), 'members');
-                await updateDoc(doc(db, 'users', uid), { groupId: null, role: null });
+                await updateDoc(doc(db, 'users', uid), {
+                    groupId: null,
+                    role: null,
+                    kickedFromGroup: groupData.name || 'Группа'
+                });
             } catch (e) { console.error(e); alert('Не удалось исключить: ' + e.message); }
         }
 
@@ -1683,6 +2196,12 @@
                 return;
             }
         });
+
+        setInterval(() => {
+            if (document.getElementById('settingsModal').style.display !== 'flex') return;
+            if (document.querySelector('.role-custom-select.open')) return;
+            renderMembersList();
+        }, 30000);
 
         function renderLogs() {
             const el = document.getElementById('logsList');
@@ -1826,6 +2345,21 @@
             } catch (e) { console.error(e); alert('Не удалось скопировать'); }
         });
 
+        document.getElementById('copyInviteBtn').addEventListener('click', async () => {
+            if (!groupData || !groupData.code) return;
+            const btn = document.getElementById('copyInviteBtn');
+            const original = btn.textContent;
+            try {
+                const link = buildInviteLink(groupData.code);
+                await navigator.clipboard.writeText(link);
+                btn.textContent = 'Ссылка скопирована!';
+                setTimeout(() => btn.textContent = original, 1800);
+            } catch (e) {
+                console.error(e);
+                alert('Не удалось скопировать ссылку');
+            }
+        });
+
         /* ==================== СОЗДАНИЕ / ВХОД В ГРУППУ ==================== */
 
         function generateGroupCode() {
@@ -1889,7 +2423,7 @@
                     }],
                     createdAt: serverTimestamp()
                 });
-                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: ref.id, role: role });
+                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: ref.id, role: role, kickedFromGroup: null });
                 document.getElementById('createGroupModal').style.display = 'none';
             } catch (e) {
                 console.error(e);
@@ -1947,7 +2481,7 @@
                 });
                 while (logs.length > 200) logs.shift();
                 await updateDoc(gdoc.ref, { logs: logs });
-                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: gid, role: restoredRole });
+                await updateDoc(doc(db, 'users', currentUser.uid), { groupId: gid, role: restoredRole, kickedFromGroup: null });
                 document.getElementById('joinGroupModal').style.display = 'none';
             } catch (e) {
                 console.error(e);
