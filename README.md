@@ -3,7 +3,7 @@ OHHHH, this site is used only by my group!
 
 Современное облачное веб-приложение для учёта посещаемости и аналитики в школе или колледже с синхронизацией в реальном времени и гибкой системой ролей.
 
-👉 **[Открыть журнал (Live Site)](https://github.io)**
+👉 **[Открыть журнал (Live Site)]([https://github.io](https://alexey228188.github.io/Ohh-My-Group/index.html))**
 
 ---
 
