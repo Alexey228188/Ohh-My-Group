@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Вход — Журнал группы</title>
+    <link rel="icon" type="image/png" href="./icon.png?v=2">
+    <link rel="shortcut icon" type="image/png" href="./icon.png?v=2">
+    <link rel="apple-touch-icon" href="./icon.png?v=2">
+    <meta name="theme-color" content="#0f172a">
     <style>
         :root {
             --bg: #0f172a;
@@ -16,15 +20,19 @@
             --red: #ef4444;
             --yellow: #f59e0b;
             --border: #334155;
-            --border-light: rgba(125, 211, 252, 0.18);
+            --border-light: rgba(125, 211, 252, 0.22);
         }
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
         html, body { margin: 0; padding: 0; min-height: 100vh; }
         body {
             background:
-                radial-gradient(ellipse 900px 600px at 0% 0%, rgba(56, 189, 248, 0.10), transparent 55%),
-                radial-gradient(ellipse 900px 600px at 100% 100%, rgba(129, 140, 248, 0.09), transparent 55%),
+                radial-gradient(ellipse 900px 600px at 0% 0%, rgba(56, 189, 248, 0.13), transparent 55%),
+                radial-gradient(ellipse 900px 600px at 100% 100%, rgba(129, 140, 248, 0.11), transparent 55%),
+                radial-gradient(ellipse 600px 400px at 50% 50%, rgba(59, 130, 246, 0.08), transparent 70%),
+                linear-gradient(rgba(59, 130, 246, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.045) 1px, transparent 1px),
                 linear-gradient(180deg, #0f172a 0%, #0a1220 100%);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px, 100% 100%;
             background-attachment: fixed;
             color: var(--text);
             display: flex;
@@ -39,88 +47,149 @@
         * { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); }
 
         .loading-screen {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 20px;
-            color: var(--muted);
-            font-size: 14px;
+            position: fixed; inset: 0; z-index: 100;
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px;
+            background-color: var(--bg);
+            background-image:
+                radial-gradient(ellipse at center, rgba(59, 130, 246, 0.12), transparent 62%),
+                linear-gradient(rgba(59, 130, 246, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.05) 1px, transparent 1px);
+            background-size: 100% 100%, 44px 44px, 44px 44px;
+            background-attachment: fixed;
         }
-        .spinner {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            border: 3px solid rgba(59, 130, 246, 0.2);
+        .loading-card {
+            width: 100%; max-width: 340px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 30px 24px 26px;
+            display: flex; flex-direction: column; align-items: center; gap: 16px;
+            box-shadow: 0 24px 70px rgba(0,0,0,0.55), 0 0 0 1px rgba(59,130,246,0.06), inset 0 1px 0 rgba(255,255,255,0.04);
+        }
+        .loading-icon {
+            width: 56px; height: 56px; border-radius: 16px;
+            background: linear-gradient(135deg, rgba(59,130,246,0.20), rgba(129,140,248,0.10));
+            border: 1px solid rgba(125,211,252,0.22);
+            color: var(--accent);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 24px rgba(59,130,246,0.22);
+        }
+        .loading-body { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+        .loading-spinner {
+            width: 44px; height: 44px; border-radius: 50%;
+            border: 3px solid rgba(59,130,246,0.15);
             border-top-color: var(--accent);
-            animation: spin 0.9s linear infinite;
+            border-right-color: var(--accent);
+            animation: spin 0.85s cubic-bezier(0.5, 0, 0.5, 1) infinite;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
-
-        .error-screen {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-align: center;
-            max-width: 380px;
-            padding: 0 20px;
+        .loading-title { font-size: 15px; font-weight: 700; color: var(--text); text-align: center; }
+        .loading-status { font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
+        .loading-error { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; text-align: center; }
+        .loading-error-icon { color: var(--yellow); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+        .loading-error-title { font-size: 15px; font-weight: 700; color: var(--text); }
+        .loading-error-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+        .loading-retry-btn {
+            margin-top: 6px;
+            background: var(--accent); color: #fff; border: none;
+            padding: 11px 22px; border-radius: 10px;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            box-shadow: 0 4px 14px rgba(59,130,246,0.35);
         }
-        .error-screen .error-icon {
-            color: var(--yellow);
-            margin-bottom: 16px;
-        }
-        .error-screen .error-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--text);
-            margin-bottom: 8px;
-        }
-        .error-screen .error-desc {
-            font-size: 14px;
-            color: var(--muted);
-            line-height: 1.5;
-            margin-bottom: 24px;
-        }
-        .error-screen .error-btn {
-            background: var(--accent);
-            color: #fff;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .error-screen .error-btn:active { opacity: 0.85; }
+        .loading-retry-btn:hover { opacity: 0.92; }
+        .loading-retry-btn:active { transform: scale(0.98); }
 
         .auth-card {
             width: 100%;
-            max-width: 420px;
+            max-width: 440px;
             background: var(--card);
             border: 1px solid var(--border-light);
-            border-radius: 20px;
-            padding: 32px 28px 28px;
+            border-radius: 22px;
+            padding: 32px 28px 26px;
             box-shadow:
-                0 0 0 1px rgba(56, 189, 248, 0.06),
-                0 20px 50px rgba(0, 0, 0, 0.4),
+                0 0 0 1px rgba(56, 189, 248, 0.07),
+                0 24px 60px rgba(0, 0, 0, 0.45),
+                0 0 60px rgba(59, 130, 246, 0.10),
                 inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            position: relative;
         }
-        .logo { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 24px; text-align: center; }
-        .logo-icon { width: 52px; height: 52px; padding: 12px; border-radius: 14px; background: linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(129, 140, 248, 0.12)); border: 1px solid rgba(125, 211, 252, 0.25); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+        .auth-card::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 22px;
+            background: linear-gradient(135deg, rgba(59,130,246,0.25), transparent 40%, transparent 60%, rgba(129,140,248,0.20));
+            z-index: -1;
+            filter: blur(1px);
+        }
+        .logo { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 22px; text-align: center; }
+        .logo-icon {
+            width: 66px; height: 66px;
+            padding: 14px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(129, 140, 248, 0.14));
+            border: 1.5px solid rgba(125, 211, 252, 0.45);
+            color: var(--accent);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 32px rgba(59, 130, 246, 0.32), inset 0 1px 0 rgba(255,255,255,0.10);
+        }
         .logo h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: 0.2px; }
-        .logo p { margin: 0; font-size: 13px; color: var(--muted); }
+        .logo p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; max-width: 300px; }
 
-        .tabs { display: flex; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 20px; gap: 4px; }
-        .tab { flex: 1; background: transparent; color: var(--muted); border: none; padding: 10px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
-        .tab.active { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(59, 130, 246, 0.35); }
+        .invite-banner {
+            background: rgba(59,130,246,0.10);
+            border: 1px solid rgba(59,130,246,0.35);
+            color: #bfdbfe;
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            line-height: 1.45;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .invite-banner svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
+        .invite-banner strong { color: #dbeafe; }
+
+        .tabs { display: flex; background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 20px; gap: 4px; position: relative; }
+        .tab { flex: 1; background: transparent; color: var(--muted); border: none; padding: 10px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); position: relative; z-index: 1; }
+        .tab.active { background: var(--accent); color: #fff; box-shadow: 0 2px 10px rgba(59, 130, 246, 0.45); }
 
         .error-box { background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; margin-bottom: 16px; }
         .success-box { background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; margin-bottom: 16px; }
 
-        .form { display: flex; flex-direction: column; gap: 10px; }
+        .form { display: flex; flex-direction: column; gap: 10px; animation: formFade 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes formFade {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
         .form label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 4px; }
-        .form input { background: rgba(15, 23, 42, 0.75); border: 1px solid var(--border); color: var(--text); padding: 12px 14px; border-radius: 10px; font-size: 15px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
-        .form input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
-        .form input::placeholder { color: rgba(148, 163, 184, 0.6); }
+
+        .input-wrap { position: relative; display: flex; align-items: center; }
+        .input-wrap input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px 14px 12px 40px;
+            border-radius: 10px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .input-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
+        .input-wrap input::placeholder { color: rgba(148, 163, 184, 0.55); }
+        .input-icon {
+            position: absolute;
+            left: 12px;
+            color: var(--muted);
+            pointer-events: none;
+            transition: color 0.2s;
+            z-index: 1;
+        }
+        .input-wrap:focus-within .input-icon { color: var(--accent); }
 
         .btn-primary {
             margin-top: 16px;
@@ -139,37 +208,91 @@
         .btn-primary:active:not(:disabled) { transform: scale(0.98); }
         .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
         .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
-        @media (max-width: 480px) { .auth-card { padding: 24px 20px 20px; border-radius: 16px; } .logo h1 { font-size: 20px; } }
+
+        /* === Блок преимуществ под формой === */
+        .auth-features {
+            margin-top: 22px;
+            padding: 14px 12px;
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .auth-feature {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12.5px;
+            color: #cbd5e1;
+            line-height: 1.4;
+            padding: 6px 8px;
+            border-radius: 8px;
+            background: rgba(59, 130, 246, 0.04);
+            border: 1px solid rgba(59, 130, 246, 0.10);
+        }
+        .auth-feature svg { color: var(--accent); flex-shrink: 0; }
+
+        @media (max-width: 480px) {
+            .auth-card { padding: 26px 20px 22px; border-radius: 18px; }
+            .logo h1 { font-size: 20px; }
+            .logo-icon { width: 58px; height: 58px; padding: 12px; }
+        }
     </style>
 </head>
 <body>
 
     <div id="loadingScreen" class="loading-screen">
-        <div class="spinner"></div>
-        <div>Проверка доступа…</div>
-    </div>
-
-    <div id="errorScreen" class="loading-screen error-screen" style="display:none;">
-        <svg class="error-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-            <line x1="12" y1="9" x2="12" y2="13"></line>
-            <line x1="12" y1="17" x2="12.01" y2="17"></line>
-        </svg>
-        <div class="error-title">Нет связи с сервером базы данных</div>
-        <div class="error-desc">Проверьте интернет или обновите страницу.</div>
-        <button class="error-btn" onclick="window.location.reload()">Обновить</button>
-    </div>
-
-    <div id="authCard" class="auth-card" style="display:none;">
-        <div class="logo">
-            <div class="logo-icon">
+        <div class="loading-card">
+            <div class="loading-icon">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
                     <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
                 </svg>
             </div>
+            <div id="loadingBody" class="loading-body">
+                <div class="loading-spinner"></div>
+                <div class="loading-title">Проверка доступа…</div>
+                <div class="loading-status" id="loadingStatus">Проверка сессии...</div>
+            </div>
+            <div id="loadingError" class="loading-error" style="display:none;">
+                <div class="loading-error-icon">
+                    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="1" y1="1" x2="23" y2="23"/>
+                        <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
+                        <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
+                        <path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
+                        <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
+                        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+                        <line x1="12" y1="20" x2="12.01" y2="20"/>
+                    </svg>
+                </div>
+                <div class="loading-error-title">Плохое соединение с интернетом</div>
+                <div class="loading-error-desc">Не удалось связаться с сервером. Проверьте сеть и попробуйте снова.</div>
+                <button class="loading-retry-btn" id="retryBtn" onclick="if (window.__retryFullCheck) window.__retryFullCheck(); else location.reload();">Повторить подключение</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="authCard" class="auth-card" style="display:none;">
+        <div class="logo">
+            <div class="logo-icon">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                </svg>
+            </div>
             <h1>Журнал группы</h1>
-            <p>Посещаемость под контролем</p>
+            <p>Облачный учёт посещаемости и аналитика</p>
+        </div>
+
+        <div id="inviteBanner" class="invite-banner" style="display:none;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+            <div id="inviteBannerText"></div>
         </div>
 
         <div class="tabs">
@@ -181,22 +304,74 @@
 
         <form id="loginForm" class="form" novalidate>
             <label for="loginEmail">Email</label>
-            <input type="email" id="loginEmail" required autocomplete="email" placeholder="you@example.com">
+            <div class="input-wrap">
+                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2"/>
+                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                </svg>
+                <input type="email" id="loginEmail" required autocomplete="email" placeholder="you@example.com">
+            </div>
             <label for="loginPassword">Пароль</label>
-            <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••">
+            <div class="input-wrap">
+                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••">
+            </div>
             <button type="submit" class="btn-primary" id="loginBtn">Войти</button>
         </form>
 
         <form id="registerForm" class="form" style="display:none;" novalidate>
             <label for="regName">Фамилия Имя</label>
-            <input type="text" id="regName" required autocomplete="name" placeholder="Иванов Иван">
+            <div class="input-wrap">
+                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <input type="text" id="regName" required autocomplete="name" placeholder="Иванов Иван">
+            </div>
             <div class="hint">Можно ввести строчными — первые буквы станут заглавными</div>
             <label for="regEmail">Email</label>
-            <input type="email" id="regEmail" required autocomplete="email" placeholder="you@example.com">
+            <div class="input-wrap">
+                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2"/>
+                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                </svg>
+                <input type="email" id="regEmail" required autocomplete="email" placeholder="you@example.com">
+            </div>
             <label for="regPassword">Пароль</label>
-            <input type="password" id="regPassword" required minlength="6" autocomplete="new-password" placeholder="Минимум 6 символов">
+            <div class="input-wrap">
+                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <input type="password" id="regPassword" required minlength="6" autocomplete="new-password" placeholder="Минимум 6 символов">
+            </div>
             <button type="submit" class="btn-primary" id="registerBtn">Создать аккаунт</button>
         </form>
+
+        <div class="auth-features">
+            <div class="auth-feature">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-3-6.7"/>
+                    <polyline points="21 3 21 9 15 9"/>
+                </svg>
+                <span>Синхронизация в реальном времени</span>
+            </div>
+            <div class="auth-feature">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 20V10M12 20V4M6 20v-6"/>
+                </svg>
+                <span>Ведомость и графики</span>
+            </div>
+            <div class="auth-feature">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                <span>Роли и права доступа</span>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -204,13 +379,13 @@
             window.__loadingResolved = false;
             window.__loadingTimer = setTimeout(function() {
                 if (!window.__loadingResolved) {
-                    var l = document.getElementById('loadingScreen');
-                    var e = document.getElementById('errorScreen');
-                    if (l) l.style.display = 'none';
-                    if (e) e.style.display = 'flex';
+                    var body = document.getElementById('loadingBody');
+                    var err = document.getElementById('loadingError');
+                    if (body) body.style.display = 'none';
+                    if (err) err.style.display = 'flex';
                     window.__loadingResolved = true;
                 }
-            }, 6000);
+            }, 15000);
             window.__resolveLoading = function() {
                 window.__loadingResolved = true;
                 if (window.__loadingTimer) {
@@ -230,13 +405,11 @@
             createUserWithEmailAndPassword,
             signOut
         } from './firebase-auth.js';
-        import {
-            getFirestore,
-            doc,
-            getDoc,
-            setDoc,
-            serverTimestamp
-        } from './firebase-firestore.js';
+        import * as firestoreNS from './firebase-firestore.js';
+        const {
+            getFirestore, doc, getDoc, setDoc, serverTimestamp,
+            initializeFirestore, persistentLocalCache, persistentMultipleTabManager
+        } = firestoreNS;
 
         const firebaseConfig = {
             apiKey: "AIzaSyBOMA2MeT0gmGvAhUz9otVtlwKqk-f350Y",
@@ -249,10 +422,18 @@
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
-        const db = getFirestore(app);
+
+        let db;
+        try {
+            if (typeof initializeFirestore === 'function' && typeof persistentLocalCache === 'function') {
+                const cacheOpts = {};
+                if (typeof persistentMultipleTabManager === 'function') cacheOpts.tabManager = persistentMultipleTabManager();
+                db = initializeFirestore(app, { localCache: persistentLocalCache(cacheOpts) });
+            }
+        } catch (e) { console.warn('Persistent cache unavailable:', e); }
+        if (!db) db = getFirestore(app);
 
         const loadingScreen = document.getElementById('loadingScreen');
-        const errorScreen = document.getElementById('errorScreen');
         const authCard = document.getElementById('authCard');
         const messageBox = document.getElementById('messageBox');
         const loginForm = document.getElementById('loginForm');
@@ -264,6 +445,23 @@
         let activeTab = 'login';
         let busy = false;
         let interceptAuthState = false;
+        let checking = false;
+        let initialCheckDone = false;
+
+        /* === Баннер приглашения === */
+        (function showInviteBanner() {
+            try {
+                const code = localStorage.getItem('pending_invite_code');
+                if (!code) return;
+                const clean = String(code).replace(/[^A-Z0-9]/g, '').slice(0, 6);
+                if (clean.length !== 6) return;
+                const banner = document.getElementById('inviteBanner');
+                const text = document.getElementById('inviteBannerText');
+                if (!banner || !text) return;
+                text.innerHTML = 'Вас пригласили в группу (код: <strong>' + clean + '</strong>). Войдите или зарегистрируйтесь, чтобы присоединиться.';
+                banner.style.display = 'flex';
+            } catch (e) {}
+        })();
 
         function formatFullName(raw) {
             return String(raw || '')
@@ -320,14 +518,53 @@
         }
         function showAuthForm() {
             loadingScreen.style.display = 'none';
-            errorScreen.style.display = 'none';
             authCard.style.display = 'block';
             if (window.__resolveLoading) window.__resolveLoading();
         }
-        function showErrorScreen() {
-            loadingScreen.style.display = 'none';
-            errorScreen.style.display = 'flex';
-            if (window.__resolveLoading) window.__resolveLoading();
+
+        function withTimeout(promise, ms, message) {
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject({ code: 'timeout', message: message || 'Timeout' }), ms);
+                promise.then(
+                    (v) => { clearTimeout(timer); resolve(v); },
+                    (e) => { clearTimeout(timer); reject(e); }
+                );
+            });
+        }
+        function isNetworkError(e) {
+            if (!e) return false;
+            const code = e.code || '';
+            if (code === 'unavailable' || code === 'network-request-failed' || code === 'deadline-exceeded' || code === 'timeout') return true;
+            const msg = String(e.message || '').toLowerCase();
+            if (msg.includes('network') || msg.includes('offline') || msg.includes('timeout') || msg.includes('failed to get document')) return true;
+            return false;
+        }
+
+        const STATUS_STAGES = {
+            session: 'Проверка сессии...',
+            profile: 'Загрузка профиля...',
+            journal: 'Открываем журнал...',
+            retry: 'Повторное подключение...'
+        };
+        function setLoadingStatus(stage) {
+            const el = document.getElementById('loadingStatus');
+            if (el) el.textContent = STATUS_STAGES[stage] || '';
+        }
+        function showLoadingState() {
+            window.__loadingResolved = false;
+            const body = document.getElementById('loadingBody');
+            const err = document.getElementById('loadingError');
+            if (body) body.style.display = 'flex';
+            if (err) err.style.display = 'none';
+            setLoadingStatus('session');
+        }
+        function showNetworkError() {
+            const body = document.getElementById('loadingBody');
+            const err = document.getElementById('loadingError');
+            if (body) body.style.display = 'none';
+            if (err) err.style.display = 'flex';
+            window.__loadingResolved = true;
+            if (window.__loadingTimer) { clearTimeout(window.__loadingTimer); window.__loadingTimer = null; }
         }
 
         tabs.forEach(tab => {
@@ -337,11 +574,17 @@
                 clearMessage();
                 tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
                 if (activeTab === 'login') {
-                    loginForm.style.display = 'flex';
                     registerForm.style.display = 'none';
+                    loginForm.style.display = 'flex';
+                    loginForm.style.animation = 'none';
+                    void loginForm.offsetHeight;
+                    loginForm.style.animation = 'formFade 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
                 } else {
                     loginForm.style.display = 'none';
                     registerForm.style.display = 'flex';
+                    registerForm.style.animation = 'none';
+                    void registerForm.offsetHeight;
+                    registerForm.style.animation = 'formFade 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
                 }
             });
         });
@@ -367,7 +610,7 @@
                 const user = auth.currentUser;
                 if (!user) throw new Error('Не удалось получить текущего пользователя.');
 
-                const snap = await getDoc(doc(db, 'users', user.uid));
+                const snap = await withTimeout(getDoc(doc(db, 'users', user.uid)), 12000);
                 if (!snap.exists()) {
                     await signOut(auth);
                     throw new Error('Документ пользователя не найден в базе. Обратитесь к администратору.');
@@ -424,6 +667,8 @@
                     fullName: fullName,
                     groupId: null,
                     role: null,
+                    isOnline: true,
+                    lastSeen: serverTimestamp(),
                     createdAt: serverTimestamp()
                 });
 
@@ -441,27 +686,44 @@
             }
         });
 
-        onAuthStateChanged(auth, async (user) => {
-            if (interceptAuthState) return;
-
-            if (user) {
-                try {
-                    const snap = await getDoc(doc(db, 'users', user.uid));
+        async function fullCheck() {
+            if (checking) return;
+            checking = true;
+            showLoadingState();
+            setLoadingStatus('session');
+            try {
+                if (typeof auth.authStateReady === 'function') {
+                    try { await withTimeout(auth.authStateReady(), 10000); } catch (_) {}
+                }
+                const user = auth.currentUser;
+                if (user) {
+                    setLoadingStatus('profile');
+                    const snap = await withTimeout(getDoc(doc(db, 'users', user.uid)), 12000);
                     if (snap.exists()) {
-                        if (window.__resolveLoading) window.__resolveLoading();
+                        setLoadingStatus('journal');
                         window.location.replace('./index.html');
                         return;
                     }
                     await signOut(auth);
-                } catch (err) {
-                    console.error('Auth state check failed:', err);
-                    try { await signOut(auth); } catch (_) {}
-                    showErrorScreen();
-                    return;
                 }
+                showAuthForm();
+            } catch (e) {
+                if (isNetworkError(e)) { showNetworkError(); return; }
+                console.error('Auth check failed:', e);
+                showNetworkError();
+            } finally {
+                checking = false;
             }
+        }
 
-            showAuthForm();
+        window.__retryFullCheck = function() { fullCheck(); };
+
+        onAuthStateChanged(auth, (user) => {
+            if (interceptAuthState) return;
+            if (!initialCheckDone) {
+                initialCheckDone = true;
+                fullCheck();
+            }
         });
     </script>
 </body>
