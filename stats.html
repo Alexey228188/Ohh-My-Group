@@ -8,9 +8,9 @@
     <link rel="shortcut icon" type="image/png" href="./icon.png?v=2">
     <link rel="apple-touch-icon" href="./icon.png?v=2">
     <meta name="theme-color" content="#0f172a">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+    <script src="./chart.umd.js"></script>
+    <script src="./hammer.min.js"></script>
+    <script src="./chartjs-plugin-zoom.min.js"></script>
     <style>
         :root {
             --bg: #0f172a;
@@ -26,16 +26,59 @@
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; padding-bottom: 40px; }
 
-        .loading-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: var(--bg); color: var(--muted); font-size: 14px; z-index: 100; }
-        .spinner { width: 42px; height: 42px; border-radius: 50%; border: 3px solid rgba(59,130,246,0.2); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+        .loading-screen {
+            position: fixed; inset: 0; z-index: 100;
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px;
+            background-color: var(--bg);
+            background-image:
+                radial-gradient(ellipse at center, rgba(59, 130, 246, 0.12), transparent 62%),
+                linear-gradient(rgba(59, 130, 246, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.05) 1px, transparent 1px);
+            background-size: 100% 100%, 44px 44px, 44px 44px;
+            background-attachment: fixed;
+        }
+        .loading-card {
+            width: 100%; max-width: 340px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 30px 24px 26px;
+            display: flex; flex-direction: column; align-items: center; gap: 16px;
+            box-shadow: 0 24px 70px rgba(0,0,0,0.55), 0 0 0 1px rgba(59,130,246,0.06), inset 0 1px 0 rgba(255,255,255,0.04);
+        }
+        .loading-icon {
+            width: 56px; height: 56px; border-radius: 16px;
+            background: linear-gradient(135deg, rgba(59,130,246,0.20), rgba(129,140,248,0.10));
+            border: 1px solid rgba(125,211,252,0.22);
+            color: var(--accent);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 24px rgba(59,130,246,0.22);
+        }
+        .loading-body { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+        .loading-spinner {
+            width: 44px; height: 44px; border-radius: 50%;
+            border: 3px solid rgba(59,130,246,0.15);
+            border-top-color: var(--accent);
+            border-right-color: var(--accent);
+            animation: spin 0.85s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+        }
         @keyframes spin { to { transform: rotate(360deg); } }
-
-        .error-screen { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 380px; padding: 0 20px; }
-        .error-screen .error-icon { color: var(--yellow); margin-bottom: 16px; }
-        .error-screen .error-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
-        .error-screen .error-desc { font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 24px; }
-        .error-screen .error-btn { background: var(--accent); color: #fff; border: none; padding: 12px 24px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
-        .error-screen .error-btn:active { opacity: 0.85; }
+        .loading-title { font-size: 15px; font-weight: 700; color: var(--text); text-align: center; }
+        .loading-status { font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
+        .loading-error { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; text-align: center; }
+        .loading-error-icon { color: var(--yellow); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+        .loading-error-title { font-size: 15px; font-weight: 700; color: var(--text); }
+        .loading-error-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+        .loading-retry-btn {
+            margin-top: 6px;
+            background: var(--accent); color: #fff; border: none;
+            padding: 11px 22px; border-radius: 10px;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            box-shadow: 0 4px 14px rgba(59,130,246,0.35);
+        }
+        .loading-retry-btn:hover { opacity: 0.92; }
+        .loading-retry-btn:active { transform: scale(0.98); }
 
         .header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 20px; gap: 12px; }
         .back-btn { justify-self: start; background: var(--card); color: var(--text); text-decoration: none; padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; border: 1px solid var(--border); display: flex; align-items: center; gap: 6px; }
@@ -77,9 +120,22 @@
         .zoom-btn:active { background: var(--border); }
         .zoom-btn.reset { font-size: 11px; padding: 4px 8px; color: var(--muted); }
 
-        .chart-container { position: relative; flex: 1; min-height: 260px; width: 100%; }
+        .chart-container { position: relative; flex: 1; min-height: 260px; width: 100%; touch-action: pan-y !important; }
+        .chart-container canvas, #groupChart, #studentChart { touch-action: pan-y !important; }
 
-        /* ===== Rating ===== */
+        .chart-empty-msg {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-size: 13px;
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+        }
+
         .rating-scroll-wrapper { max-height: 460px; overflow-y: auto; overflow-x: hidden; padding-right: 4px; border-radius: 8px; }
         .ranking-list { display: flex; flex-direction: column; gap: 2px; }
         .rank-row {
@@ -104,7 +160,6 @@
             touch-action: manipulation;
         }
 
-        /* Наведение — только для устройств с мышью (не залипает на тач-экранах) */
         @media (hover: hover) and (pointer: fine) {
             .rank-row:hover { background: rgba(51,65,85,0.3); }
             .medal-wrapper:hover { transform: scale(1.18) rotate(-6deg); }
@@ -113,7 +168,6 @@
             .medal-wrapper.bronze:hover { filter: drop-shadow(0 0 8px rgba(217,119,6,0.9)) brightness(1.1); }
         }
 
-        /* Временный «поп» при клике/тапе — добавляется через JS и снимается через ~500 мс */
         .medal-wrapper.medal-pop {
             transform: scale(1.18) rotate(-6deg);
             transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), filter 0.18s ease-out;
@@ -189,19 +243,34 @@
 <body>
 
 <div id="loadingScreen" class="loading-screen">
-    <div class="spinner"></div>
-    <div>Проверка доступа…</div>
-</div>
-
-<div id="errorScreen" class="loading-screen error-screen" style="display:none;">
-    <svg class="error-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-        <line x1="12" y1="9" x2="12" y2="13"></line>
-        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-    </svg>
-    <div class="error-title">Нет связи с сервером базы данных</div>
-    <div class="error-desc">Проверьте интернет или обновите страницу.</div>
-    <button class="error-btn" onclick="window.location.reload()">Обновить</button>
+    <div class="loading-card">
+        <div class="loading-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 20V10M12 20V4M6 20v-6"/>
+            </svg>
+        </div>
+        <div id="loadingBody" class="loading-body">
+            <div class="loading-spinner"></div>
+            <div class="loading-title">Проверка доступа…</div>
+            <div class="loading-status" id="loadingStatus">Проверка сессии...</div>
+        </div>
+        <div id="loadingError" class="loading-error" style="display:none;">
+            <div class="loading-error-icon">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                    <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
+                    <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
+                    <path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
+                    <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
+                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+                    <line x1="12" y1="20" x2="12.01" y2="20"/>
+                </svg>
+            </div>
+            <div class="loading-error-title">Плохое соединение с интернетом</div>
+            <div class="loading-error-desc">Не удалось связаться с сервером. Проверьте сеть и попробуйте снова.</div>
+            <button class="loading-retry-btn" id="retryBtn" onclick="if (window.__retryFullCheck) window.__retryFullCheck(); else location.reload();">Повторить подключение</button>
+        </div>
+    </div>
 </div>
 
 <div id="app" style="display:none;">
@@ -283,7 +352,10 @@
                 <div class="stat-box"><div class="stat-val" id="indPercent" style="color:var(--accent);">0%</div><div class="stat-label">Посещаемость</div></div>
             </div>
 
-            <div class="chart-container"><canvas id="studentChart"></canvas></div>
+            <div class="chart-container">
+                <canvas id="studentChart"></canvas>
+                <div id="studentChartEmpty" class="chart-empty-msg" style="display:none;">Нет отметок за выбранный период</div>
+            </div>
         </div>
     </div>
 </div>
@@ -299,13 +371,13 @@
         window.__loadingResolved = false;
         window.__loadingTimer = setTimeout(function() {
             if (!window.__loadingResolved) {
-                var l = document.getElementById('loadingScreen');
-                var e = document.getElementById('errorScreen');
-                if (l) l.style.display = 'none';
-                if (e) e.style.display = 'flex';
+                var body = document.getElementById('loadingBody');
+                var err = document.getElementById('loadingError');
+                if (body) body.style.display = 'none';
+                if (err) err.style.display = 'flex';
                 window.__loadingResolved = true;
             }
-        }, 6000);
+        }, 15000);
         window.__resolveLoading = function() {
             window.__loadingResolved = true;
             if (window.__loadingTimer) {
@@ -319,7 +391,11 @@
 <script type="module">
     import { initializeApp } from './firebase-app.js';
     import { getAuth, onAuthStateChanged, signOut } from './firebase-auth.js';
-    import { getFirestore, doc, getDoc, onSnapshot } from './firebase-firestore.js';
+    import * as firestoreNS from './firebase-firestore.js';
+    const {
+        getFirestore, doc, getDoc, onSnapshot, updateDoc, serverTimestamp,
+        initializeFirestore, persistentLocalCache, persistentMultipleTabManager
+    } = firestoreNS;
 
     const firebaseConfig = {
         apiKey: "AIzaSyBOMA2MeT0gmGvAhUz9otVtlwKqk-f350Y",
@@ -331,13 +407,24 @@
     };
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
+
+    let db;
+    try {
+        if (typeof initializeFirestore === 'function' && typeof persistentLocalCache === 'function') {
+            const cacheOpts = {};
+            if (typeof persistentMultipleTabManager === 'function') cacheOpts.tabManager = persistentMultipleTabManager();
+            db = initializeFirestore(app, { localCache: persistentLocalCache(cacheOpts) });
+        }
+    } catch (e) { console.warn('Persistent cache unavailable:', e); }
+    if (!db) db = getFirestore(app);
 
     let currentUser = null;
     let currentUserData = null;
     let groupData = null;
     let unsubGroup = null;
+    let unsubUserDoc = null;
     let appShown = false;
+    let heartbeatInterval = null;
 
     let groupChart = null;
     let studentChart = null;
@@ -350,8 +437,21 @@
     let selectedStudent = '';
     let allStudentNames = [];
 
+    let checking = false;
+    let initialCheckDone = false;
+
+    const RV_LESSON = 'РОВ';
+    const RV_LEGACY = 'Р/В';
     const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
+    function normalizeLesson(l) {
+        return (l === RV_LESSON || l === RV_LEGACY) ? RV_LESSON : l;
+    }
+    function isLessonPresent(arr, lesson) {
+        if (!Array.isArray(arr)) return false;
+        const target = normalizeLesson(lesson);
+        return arr.some(x => normalizeLesson(x) === target);
+    }
     function getDateKey(date) {
         const y = date.getFullYear();
         const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -364,7 +464,7 @@
     }
     function getLessonsForDay(dayIndex) {
         if (dayIndex === 0) return [];
-        if (dayIndex === 1) return ['Р/В','1','2','3','4','5','6'];
+        if (dayIndex === 1) return [RV_LESSON,'1','2','3','4','5','6'];
         return ['1','2','3','4','5','6'];
     }
     function shortenName(name) {
@@ -381,25 +481,98 @@
         return monthNames[m - 1] + ' ' + y;
     }
 
-    function showErrorScreen() {
-        document.getElementById('loadingScreen').style.display = 'none';
-        document.getElementById('errorScreen').style.display = 'flex';
-        if (window.__resolveLoading) window.__resolveLoading();
+    function withTimeout(promise, ms, message) {
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject({ code: 'timeout', message: message || 'Timeout' }), ms);
+            promise.then(
+                (v) => { clearTimeout(timer); resolve(v); },
+                (e) => { clearTimeout(timer); reject(e); }
+            );
+        });
+    }
+    function isNetworkError(e) {
+        if (!e) return false;
+        const code = e.code || '';
+        if (code === 'unavailable' || code === 'network-request-failed' || code === 'deadline-exceeded' || code === 'timeout') return true;
+        const msg = String(e.message || '').toLowerCase();
+        if (msg.includes('network') || msg.includes('offline') || msg.includes('timeout') || msg.includes('failed to get document')) return true;
+        return false;
+    }
+
+    const STATUS_STAGES = {
+        session: 'Проверка сессии...',
+        profile: 'Загрузка профиля...',
+        journal: 'Открываем журнал...',
+        retry: 'Повторное подключение...'
+    };
+    function setLoadingStatus(stage) {
+        const el = document.getElementById('loadingStatus');
+        if (el) el.textContent = STATUS_STAGES[stage] || '';
+    }
+    function showLoadingState() {
+        window.__loadingResolved = false;
+        const body = document.getElementById('loadingBody');
+        const err = document.getElementById('loadingError');
+        if (body) body.style.display = 'flex';
+        if (err) err.style.display = 'none';
+        setLoadingStatus('session');
+    }
+    function showNetworkError() {
+        const body = document.getElementById('loadingBody');
+        const err = document.getElementById('loadingError');
+        if (body) body.style.display = 'none';
+        if (err) err.style.display = 'flex';
+        window.__loadingResolved = true;
+        if (window.__loadingTimer) { clearTimeout(window.__loadingTimer); window.__loadingTimer = null; }
     }
     function showApp() {
         if (appShown) return;
         appShown = true;
+        window.__loadingResolved = true;
+        if (window.__loadingTimer) { clearTimeout(window.__loadingTimer); window.__loadingTimer = null; }
         document.getElementById('loadingScreen').style.display = 'none';
-        document.getElementById('errorScreen').style.display = 'none';
         document.getElementById('app').style.display = 'block';
         if (window.__resolveLoading) window.__resolveLoading();
     }
 
-    onAuthStateChanged(auth, async (user) => {
-        if (!user) { window.location.replace('./auth.html'); return; }
-        currentUser = user;
+    function startHeartbeat() {
+        stopHeartbeat();
+        if (!currentUser) return;
+        const beat = async () => {
+            if (!currentUser) return;
+            if (document.hidden) return;
+            try {
+                await updateDoc(doc(db, 'users', currentUser.uid), { isOnline: true, lastSeen: serverTimestamp() });
+            } catch (e) {}
+        };
+        beat();
+        heartbeatInterval = setInterval(beat, 30000);
+    }
+    function stopHeartbeat() {
+        if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+    }
+    async function markOffline() {
+        if (!currentUser) return;
         try {
-            const snap = await getDoc(doc(db, 'users', user.uid));
+            await updateDoc(doc(db, 'users', currentUser.uid), { isOnline: false, lastSeen: serverTimestamp() });
+        } catch (e) {}
+    }
+
+    async function fullCheck() {
+        if (checking) return;
+        checking = true;
+        showLoadingState();
+        setLoadingStatus('session');
+        try {
+            if (typeof auth.authStateReady === 'function') {
+                try { await withTimeout(auth.authStateReady(), 10000); } catch (_) {}
+            }
+            const user = auth.currentUser;
+            if (!user) { window.location.replace('./auth.html'); return; }
+            currentUser = user;
+
+            setLoadingStatus('profile');
+            const snap = await withTimeout(getDoc(doc(db, 'users', user.uid)), 12000);
             if (!snap.exists()) {
                 await signOut(auth);
                 window.location.replace('./auth.html');
@@ -410,18 +583,61 @@
                 window.location.replace('./index.html');
                 return;
             }
-            unsubGroup = onSnapshot(doc(db, 'groups', currentUserData.groupId), (s) => {
-                if (!s.exists()) { window.location.replace('./index.html'); return; }
-                groupData = s.data();
-                showApp();
-                refresh();
+
+            setLoadingStatus('journal');
+
+            if (unsubUserDoc) unsubUserDoc();
+            unsubUserDoc = onSnapshot(doc(db, 'users', user.uid), (s) => {
+                if (!s.exists()) {
+                    signOut(auth).then(() => window.location.replace('./auth.html'));
+                    return;
+                }
+                const prev = currentUserData || {};
+                currentUserData = s.data();
+                if ((prev.groupId || null) !== (currentUserData.groupId || null)) {
+                    if (!currentUserData.groupId) {
+                        window.location.replace('./index.html');
+                        return;
+                    }
+                    unsubFromGroup();
+                    subscribeToGroup(currentUserData.groupId);
+                }
             });
+
+            subscribeToGroup(currentUserData.groupId);
+            startHeartbeat();
         } catch (e) {
-            console.error(e);
-            try { await signOut(auth); } catch (_) {}
-            showErrorScreen();
+            if (isNetworkError(e)) { showNetworkError(); return; }
+            console.error('Access check failed:', e);
+            showNetworkError();
+        } finally {
+            checking = false;
+        }
+    }
+
+    window.__retryFullCheck = function() { fullCheck(); };
+
+    onAuthStateChanged(auth, (user) => {
+        if (!user) { window.location.replace('./auth.html'); return; }
+        if (!initialCheckDone) {
+            initialCheckDone = true;
+            fullCheck();
         }
     });
+
+    function unsubFromGroup() {
+        if (unsubGroup) { unsubGroup(); unsubGroup = null; }
+        groupData = null;
+    }
+    function subscribeToGroup(groupId) {
+        unsubFromGroup();
+        unsubGroup = onSnapshot(doc(db, 'groups', groupId), (s) => {
+            if (!s.exists()) { window.location.replace('./index.html'); return; }
+            groupData = s.data();
+            showApp();
+            refresh();
+        });
+    }
 
     function computeGroupPeriod() {
         const today = new Date(); today.setHours(0,0,0,0);
@@ -484,8 +700,8 @@
             let totalAttended = 0, totalExcused = 0, totalMissed = 0;
             students.forEach(st => {
                 const stLessons = (att[key] && att[key][st]) || [];
-                const attended = stLessons.length;
-                const missed = lessons.length - attended;
+                const attended = lessons.filter(l => isLessonPresent(stLessons, l)).length;
+                const missed = Math.max(0, lessons.length - attended);
                 const reason = (exc[key] && exc[key][st]) || '';
                 totalAttended += attended;
                 totalExcused += reason ? missed : 0;
@@ -506,8 +722,8 @@
             const lessons = getLessonsForDay(date.getDay());
             totalLessons += lessons.length;
             const stLessons = (att[key] && att[key][studentName]) || [];
-            const attendedToday = stLessons.length;
-            const missedToday = lessons.length - attendedToday;
+            const attendedToday = lessons.filter(l => isLessonPresent(stLessons, l)).length;
+            const missedToday = Math.max(0, lessons.length - attendedToday);
             const reason = (exc[key] && exc[key][studentName]) || '';
             const excUsedToday = reason ? missedToday : 0;
             const unexcUsedToday = reason ? 0 : missedToday;
@@ -518,6 +734,68 @@
         });
         const percent = totalLessons > 0 ? Math.round((attended + excusedCount) / totalLessons * 100) : 100;
         return { totalLessons, attended, excusedCount, missed, percent, daily };
+    }
+
+    /* === НОВАЯ логика для «Статистика студента»: реальные отмеченные дни === */
+    function getStudentMarkedDates(studentName, periodType) {
+        if (!groupData) return [];
+        const att = groupData.attendance || {};
+        const exc = groupData.excused || {};
+        const holidays = groupData.holidays || [];
+        const holSet = new Set(holidays);
+        const today = new Date(); today.setHours(0,0,0,0);
+
+        const allDates = [];
+        const seen = new Set();
+
+        Object.keys(att).forEach(key => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+            const dayData = att[key];
+            if (!dayData || typeof dayData !== 'object') return;
+            if (!Object.prototype.hasOwnProperty.call(dayData, studentName)) return;
+            const d = parseDateKey(key);
+            if (d > today) return;
+            if (d.getDay() === 0) return;
+            if (holSet.has(key)) return;
+            if (seen.has(key)) return;
+            seen.add(key);
+            allDates.push({ date: d, key });
+        });
+
+        Object.keys(exc).forEach(key => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+            if (!exc[key] || !exc[key][studentName]) return;
+            const d = parseDateKey(key);
+            if (d > today) return;
+            if (d.getDay() === 0) return;
+            if (holSet.has(key)) return;
+            if (seen.has(key)) return;
+            seen.add(key);
+            allDates.push({ date: d, key });
+        });
+
+        allDates.sort((a, b) => a.date - b.date);
+
+        if (periodType === 'week') {
+            return allDates.slice(-7);
+        }
+        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+        return allDates.filter(d => d.date >= monthStart && d.date <= today);
+    }
+
+    function buildStudentDailyFromDates(studentName, dateEntries) {
+        const att = groupData.attendance || {};
+        const exc = groupData.excused || {};
+        return dateEntries.map(({ date, key }) => {
+            const lessons = getLessonsForDay(date.getDay());
+            const stLessons = (att[key] && att[key][studentName]) || [];
+            const attendedToday = lessons.filter(l => isLessonPresent(stLessons, l)).length;
+            const missedToday = Math.max(0, lessons.length - attendedToday);
+            const reason = (exc[key] && exc[key][studentName]) || '';
+            const excUsedToday = reason ? missedToday : 0;
+            const unexcUsedToday = reason ? 0 : missedToday;
+            return { date, key, attended: attendedToday, excused: excUsedToday, missed: unexcUsedToday, total: lessons.length };
+        });
     }
 
     function refresh() {
@@ -607,7 +885,11 @@
                 plugins: {
                     legend: { display: false },
                     tooltip: { callbacks: { title: (c) => c[0].label, label: (c) => { const s = stats[c.dataIndex]; return [`Посещено: ${s.totalAttended}`, `Уваж.: ${s.totalExcused}`, `Прогулы: ${s.totalMissed}`, `Процент: ${s.percent}%`]; } } },
-                    zoom: { limits: { x: { minRange: 2 } }, zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' }, pan: { enabled: true, mode: 'x' } }
+                    zoom: {
+                        limits: { x: { minRange: 2 } },
+                        zoom: { wheel: { enabled: true }, pinch: { enabled: true }, drag: { enabled: false }, mode: 'x' },
+                        pan: { enabled: true, mode: 'x' }
+                    }
                 },
                 scales: {
                     y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } },
@@ -693,7 +975,6 @@
                 else if (m.classList.contains('silver')) rank = 2;
                 else if (m.classList.contains('bronze')) rank = 3;
                 if (!rank) return;
-                // Временный «поп» — не залипает на тач-экранах
                 m.classList.add('medal-pop');
                 setTimeout(() => m.classList.remove('medal-pop'), 500);
                 triggerMedalBurst(m, rank);
@@ -851,55 +1132,68 @@
         if (dd && !dd.contains(e.target)) dd.classList.remove('open');
     });
 
-    function computeStudentPeriod() {
-        const today = new Date(); today.setHours(0,0,0,0);
-        let from, to;
-        if (studentPeriodType === 'week') {
-            from = new Date(today); from.setDate(from.getDate() - 6); to = new Date(today);
-        } else {
-            from = new Date(today.getFullYear(), today.getMonth(), 1); to = new Date(today);
-        }
-        return { from, to };
-    }
+    /* === НОВАЯ логика статистики студента (реальные отмеченные дни) === */
     function renderStudentStats() {
         if (!groupData || !selectedStudent) return;
-        const holidays = groupData.holidays || [];
-        const period = computeStudentPeriod();
-        const dates = getDatesInPeriod(period.from, period.to, holidays);
-        const s = computeStudentStats(selectedStudent, dates);
-        if (!s) return;
-        document.getElementById('indAttended').textContent = s.attended;
-        document.getElementById('indExcused').textContent = s.excusedCount;
-        document.getElementById('indMissed').textContent = s.missed;
-        document.getElementById('indPercent').textContent = s.percent + '%';
-        document.getElementById('indPercent').style.color = s.percent >= 80 ? 'var(--green)' : (s.percent >= 50 ? 'var(--yellow)' : 'var(--red)');
-        renderStudentChart(s.daily);
+        const dateEntries = getStudentMarkedDates(selectedStudent, studentPeriodType);
+        const daily = buildStudentDailyFromDates(selectedStudent, dateEntries);
+        let totalLessons = 0, attended = 0, excusedCount = 0, missed = 0;
+        daily.forEach(d => {
+            totalLessons += d.total;
+            attended += d.attended;
+            excusedCount += d.excused;
+            missed += d.missed;
+        });
+        const percent = totalLessons > 0 ? Math.round((attended + excusedCount) / totalLessons * 100) : 100;
+
+        document.getElementById('indAttended').textContent = attended;
+        document.getElementById('indExcused').textContent = excusedCount;
+        document.getElementById('indMissed').textContent = missed;
+        document.getElementById('indPercent').textContent = percent + '%';
+        document.getElementById('indPercent').style.color = percent >= 80 ? 'var(--green)' : (percent >= 50 ? 'var(--yellow)' : 'var(--red)');
+        renderStudentChart(daily);
     }
+
     function renderStudentChart(daily) {
+        if (studentChart) { studentChart.destroy(); studentChart = null; }
+        const canvas = document.getElementById('studentChart');
+        const emptyEl = document.getElementById('studentChartEmpty');
+
+        if (!daily || daily.length === 0) {
+            canvas.style.display = 'none';
+            if (emptyEl) emptyEl.style.display = 'flex';
+            return;
+        }
+        if (emptyEl) emptyEl.style.display = 'none';
+        canvas.style.display = 'block';
+
         const labels = daily.map(d => d.date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }));
         const attendedData = daily.map(d => d.attended);
         const excusedData = daily.map(d => d.excused);
         const missedData = daily.map(d => d.missed);
-        if (studentChart) studentChart.destroy();
-        const ctx = document.getElementById('studentChart').getContext('2d');
+        const ctx = canvas.getContext('2d');
+
         studentChart = new Chart(ctx, {
             type: 'bar',
             data: {
                 labels,
                 datasets: [
-                    { label: 'Посещено', data: attendedData, backgroundColor: '#10b981', borderRadius: 3, stack: 's' },
-                    { label: 'Уваж.', data: excusedData, backgroundColor: '#f59e0b', borderRadius: 3, stack: 's' },
-                    { label: 'Прогулы', data: missedData, backgroundColor: '#ef4444', borderRadius: 3, stack: 's' }
+                    { label: 'Посещено', data: attendedData, backgroundColor: '#10b981', borderRadius: 5, stack: 's', maxBarThickness: 32 },
+                    { label: 'Уваж.', data: excusedData, backgroundColor: '#f59e0b', borderRadius: 5, stack: 's', maxBarThickness: 32 },
+                    { label: 'Прогулы', data: missedData, backgroundColor: '#ef4444', borderRadius: 5, stack: 's', maxBarThickness: 32 }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    x: { stacked: true, ticks: { autoSkip: true, maxRotation: 0, autoSkipPadding: 12, font: { size: 10 } } },
+                    x: { stacked: true, ticks: { autoSkip: true, maxRotation: 0, autoSkipPadding: 8, font: { size: 10 } } },
                     y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
                 },
-                plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => c.dataset.label + ': ' + c.parsed.y } } }
+                plugins: {
+                    legend: { labels: { boxWidth: 12, font: { size: 11 } } },
+                    tooltip: { callbacks: { label: (c) => c.dataset.label + ': ' + c.parsed.y } }
+                }
             }
         });
     }
@@ -935,6 +1229,13 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     })();
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) markOffline();
+        else startHeartbeat();
+    });
+    window.addEventListener('beforeunload', () => { markOffline(); });
+    window.addEventListener('pagehide', () => { markOffline(); });
 </script>
 </body>
 </html>
