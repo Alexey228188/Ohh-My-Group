@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Журнал группы</title>
-    <link rel="icon" type="image/png" href="./icon.png?v=2">
-    <link rel="shortcut icon" type="image/png" href="./icon.png?v=2">
-    <link rel="apple-touch-icon" href="./icon.png?v=2">
+    <link rel="stylesheet" href="./ultra.css">
+    <link rel="icon" type="image/png" href="./icon.png?v=3">
+    <link rel="shortcut icon" type="image/png" href="./icon.png?v=3">
+    <link rel="apple-touch-icon" href="./icon.png?v=3">
     <meta name="theme-color" content="#0f172a">
     <style>
         :root {
@@ -436,6 +437,12 @@
         ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
         ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
         * { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); }
+        #membersList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
     </style>
 </head>
 <body>
@@ -2502,5 +2509,6 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     </script>
+<script src="./ultra.js"></script>
 </body>
 </html>

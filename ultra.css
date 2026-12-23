@@ -1,0 +1,652 @@
+/* ========================================================================
+   Ultra Graphics Mode (Beta) — премиальный визуальный режим.
+   Все эффекты активируются ТОЛЬКО при body.ultra-mode.
+   ======================================================================== */
+html, body {
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
+  overscroll-behavior-x: none !important;
+}
+
+
+/* ==================== 1. КНОПКА-ПЕРЕКЛЮЧАТЕЛЬ ==================== */
+.ultra-toggle {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 890;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.82);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    opacity: 0.72;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.3s ease, border-color 0.25s ease, color 0.25s ease,
+                background-color 0.25s ease;
+    animation: ultraToggleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes ultraToggleIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.9); }
+    to   { opacity: 0.72; transform: translateY(0) scale(1); }
+}
+.ultra-toggle:hover {
+    opacity: 1;
+    transform: translateY(-2px);
+    border-color: rgba(59, 130, 246, 0.55);
+    color: #e2e8f0;
+    box-shadow: 0 6px 22px rgba(59, 130, 246, 0.28), 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.ultra-toggle:active { transform: translateY(0) scale(0.97); }
+.ultra-toggle svg {
+    flex-shrink: 0;
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s;
+}
+.ultra-toggle.active {
+    color: #93c5fd;
+    border-color: rgba(59, 130, 246, 0.72);
+    background: rgba(59, 130, 246, 0.16);
+    box-shadow:
+        0 0 0 1px rgba(59, 130, 246, 0.35),
+        0 0 22px rgba(59, 130, 246, 0.55),
+        0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.ultra-toggle.active .ultra-toggle-text {
+    color: #93c5fd;
+    text-shadow: 0 0 10px rgba(59, 130, 246, 0.9);
+}
+.ultra-toggle.active svg {
+    color: #60a5fa;
+    filter: drop-shadow(0 0 6px rgba(59, 130, 246, 0.9));
+    animation: ultraSpark 2.4s ease-in-out infinite;
+}
+@keyframes ultraSpark {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    50%      { transform: rotate(18deg) scale(1.12); }
+}
+
+/* ==================== 2. AURORA-ФОН + ПАРАЛЛАКС ОТ ГИРОСКОПА ==================== */
+.ultra-aurora {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transform: translate(var(--aurora-tilt-x, 0px), var(--aurora-tilt-y, 0px));
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+}
+body.ultra-mode .ultra-aurora { display: block; }
+body:not(.ultra-mode) .ultra-aurora { display: none; }
+
+body.ultra-mode #app,
+body.ultra-mode #authCard {
+    position: relative;
+    z-index: 1;
+}
+
+.ultra-aurora-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(110px);
+    mix-blend-mode: screen;
+    will-change: transform;
+    opacity: 0.55;
+}
+.ultra-aurora-blob.b1 {
+    width: 55vw; height: 55vw;
+    max-width: 700px; max-height: 700px;
+    background: #1d4ed8;
+    top: -15%; left: -10%;
+    animation: auroraFloat1 28s ease-in-out infinite;
+}
+.ultra-aurora-blob.b2 {
+    width: 60vw; height: 60vw;
+    max-width: 820px; max-height: 820px;
+    background: #0ea5e9;
+    top: 30%; right: -15%;
+    opacity: 0.42;
+    animation: auroraFloat2 34s ease-in-out infinite;
+}
+.ultra-aurora-blob.b3 {
+    width: 45vw; height: 45vw;
+    max-width: 620px; max-height: 620px;
+    background: #6366f1;
+    bottom: -20%; left: 25%;
+    opacity: 0.5;
+    animation: auroraFloat3 30s ease-in-out infinite;
+}
+@keyframes auroraFloat1 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33%      { transform: translate(14%, 8%) scale(1.08); }
+    66%      { transform: translate(-8%, 12%) scale(0.94); }
+}
+@keyframes auroraFloat2 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50%      { transform: translate(-16%, -10%) scale(1.14); }
+}
+@keyframes auroraFloat3 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50%      { transform: translate(10%, -12%) scale(1.08); }
+}
+
+/* ==================== 3. ICE GLASSMORPHISM (более прозрачное стекло) ==================== */
+body.ultra-mode .card,
+body.ultra-mode .auth-card,
+body.ultra-mode .no-group-card,
+body.ultra-mode .no-group-wrap,
+body.ultra-mode .loading-card,
+body.ultra-mode .modal-content,
+body.ultra-mode .small-modal,
+body.ultra-mode .transfer-modal-content,
+body.ultra-mode .excused-modal-content,
+body.ultra-mode .help-content,
+body.ultra-mode .student-card,
+body.ultra-mode .account-bar,
+body.ultra-mode .header,
+body.ultra-mode .stat-box,
+body.ultra-mode .auth-features,
+body.ultra-mode .period-panel,
+body.ultra-mode .summary-card,
+body.ultra-mode .filters,
+body.ultra-mode .custom-select-trigger,
+body.ultra-mode .log-row,
+body.ultra-mode .by-lesson-row {
+    background-color: rgba(15, 23, 42, 0.44) !important;
+    backdrop-filter: blur(22px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 20px 40px -15px rgba(0, 0, 0, 0.55) !important;
+    transition:
+        transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.35s ease,
+        border-color 0.3s ease,
+        background-color 0.3s ease;
+}
+
+/* ==================== 4. SPOTLIGHT ::after (подсветка внутри карточки) ==================== */
+body.ultra-mode .card,
+body.ultra-mode .auth-card,
+body.ultra-mode .no-group-card,
+body.ultra-mode .no-group-wrap,
+body.ultra-mode .loading-card,
+body.ultra-mode .modal-content,
+body.ultra-mode .small-modal,
+body.ultra-mode .transfer-modal-content,
+body.ultra-mode .excused-modal-content,
+body.ultra-mode .help-content,
+body.ultra-mode .student-card,
+body.ultra-mode .account-bar,
+body.ultra-mode .header,
+body.ultra-mode .stat-box,
+body.ultra-mode .auth-features,
+body.ultra-mode .period-panel,
+body.ultra-mode .summary-card {
+    position: relative;
+}
+body.ultra-mode .card::after,
+body.ultra-mode .auth-card::after,
+body.ultra-mode .no-group-card::after,
+body.ultra-mode .no-group-wrap::after,
+body.ultra-mode .loading-card::after,
+body.ultra-mode .modal-content::after,
+body.ultra-mode .small-modal::after,
+body.ultra-mode .transfer-modal-content::after,
+body.ultra-mode .excused-modal-content::after,
+body.ultra-mode .help-content::after,
+body.ultra-mode .student-card::after,
+body.ultra-mode .account-bar::after,
+body.ultra-mode .header::after,
+body.ultra-mode .stat-box::after,
+body.ultra-mode .auth-features::after,
+body.ultra-mode .period-panel::after,
+body.ultra-mode .summary-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+        circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        rgba(59, 130, 246, 0.20) 0%,
+        rgba(59, 130, 246, 0.06) 25%,
+        transparent 60%
+    );
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    z-index: 0;
+}
+body.ultra-mode .card:hover::after,
+body.ultra-mode .auth-card:hover::after,
+body.ultra-mode .no-group-card:hover::after,
+body.ultra-mode .no-group-wrap:hover::after,
+body.ultra-mode .loading-card:hover::after,
+body.ultra-mode .modal-content:hover::after,
+body.ultra-mode .small-modal:hover::after,
+body.ultra-mode .transfer-modal-content:hover::after,
+body.ultra-mode .excused-modal-content:hover::after,
+body.ultra-mode .help-content:hover::after,
+body.ultra-mode .student-card:hover::after,
+body.ultra-mode .account-bar:hover::after,
+body.ultra-mode .header:hover::after,
+body.ultra-mode .stat-box:hover::after,
+body.ultra-mode .auth-features:hover::after,
+body.ultra-mode .period-panel:hover::after,
+body.ultra-mode .summary-card:hover::after,
+body.ultra-mode .ultra-spotlight-active::after {
+    opacity: 1;
+}
+
+/* ==================== 5. ГРАДИЕНТНАЯ ПОДСВЕТКА РАМКИ ::before ==================== */
+/* Псевдо-рамка, показывающая только 1.5px у самого края карточки.
+   Градиент следует за курсором/пальцем через --mouse-x/y. */
+body.ultra-mode .card::before,
+body.ultra-mode .auth-card::before,
+body.ultra-mode .no-group-card::before,
+body.ultra-mode .no-group-wrap::before,
+body.ultra-mode .loading-card::before,
+body.ultra-mode .modal-content::before,
+body.ultra-mode .small-modal::before,
+body.ultra-mode .transfer-modal-content::before,
+body.ultra-mode .excused-modal-content::before,
+body.ultra-mode .help-content::before,
+body.ultra-mode .student-card::before,
+body.ultra-mode .account-bar::before,
+body.ultra-mode .header::before,
+body.ultra-mode .stat-box::before,
+body.ultra-mode .auth-features::before,
+body.ultra-mode .period-panel::before,
+body.ultra-mode .summary-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: radial-gradient(
+        circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        rgba(96, 165, 250, 0.95) 0%,
+        rgba(59, 130, 246, 0.55) 20%,
+        rgba(59, 130, 246, 0.10) 42%,
+        transparent 65%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    z-index: 2;
+}
+body.ultra-mode .card:hover::before,
+body.ultra-mode .auth-card:hover::before,
+body.ultra-mode .no-group-card:hover::before,
+body.ultra-mode .no-group-wrap:hover::before,
+body.ultra-mode .loading-card:hover::before,
+body.ultra-mode .modal-content:hover::before,
+body.ultra-mode .small-modal:hover::before,
+body.ultra-mode .transfer-modal-content:hover::before,
+body.ultra-mode .excused-modal-content:hover::before,
+body.ultra-mode .help-content:hover::before,
+body.ultra-mode .student-card:hover::before,
+body.ultra-mode .account-bar:hover::before,
+body.ultra-mode .header:hover::before,
+body.ultra-mode .stat-box:hover::before,
+body.ultra-mode .auth-features:hover::before,
+body.ultra-mode .period-panel:hover::before,
+body.ultra-mode .summary-card:hover::before,
+body.ultra-mode .ultra-spotlight-active::before {
+    opacity: 1;
+}
+
+/* ==================== 6. МИКРО-АНИМАЦИИ КНОПОК ==================== */
+body.ultra-mode button,
+body.ultra-mode .btn,
+body.ultra-mode .action-btn,
+body.ultra-mode .top-btn,
+body.ultra-mode .settings-btn,
+body.ultra-mode .copy-btn,
+body.ultra-mode .transfer-btn,
+body.ultra-mode .transfer-action-btn,
+body.ultra-mode .loading-retry-btn,
+body.ultra-mode .btn-primary,
+body.ultra-mode .btn-secondary,
+body.ultra-mode .btn-save,
+body.ultra-mode .btn-clear,
+body.ultra-mode .zoom-btn,
+body.ultra-mode .filter-btn,
+body.ultra-mode .speriod-btn,
+body.ultra-mode .log-filter-btn,
+body.ultra-mode .month-nav-btn,
+body.ultra-mode .help-btn,
+body.ultra-mode .ultra-btn {
+    transition:
+        transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+        translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.35s ease,
+        border-color 0.3s ease,
+        background-color 0.3s ease,
+        opacity 0.25s ease,
+        color 0.25s ease;
+}
+body.ultra-mode button:not(:disabled):hover,
+body.ultra-mode .action-btn:hover,
+body.ultra-mode .top-btn:hover,
+body.ultra-mode .settings-btn:hover,
+body.ultra-mode .filter-btn:hover,
+body.ultra-mode .speriod-btn:hover,
+body.ultra-mode .zoom-btn:hover,
+body.ultra-mode .btn-primary:hover,
+body.ultra-mode .btn-secondary:hover {
+    translate: 0 -1.5px;
+}
+body.ultra-mode button:not(:disabled):active,
+body.ultra-mode .action-btn:active,
+body.ultra-mode .top-btn:active,
+body.ultra-mode .settings-btn:active,
+body.ultra-mode .btn-primary:active,
+body.ultra-mode .btn-secondary:active,
+body.ultra-mode .filter-btn:active,
+body.ultra-mode .speriod-btn:active {
+    translate: 0 0;
+    scale: 0.97;
+}
+body.ultra-mode .filter-btn.active,
+body.ultra-mode .speriod-btn.active,
+body.ultra-mode .log-filter-btn.active {
+    box-shadow:
+        0 0 0 1px rgba(59, 130, 246, 0.4),
+        0 0 18px rgba(59, 130, 246, 0.55),
+        0 4px 12px rgba(0, 0, 0, 0.4);
+}
+body.ultra-mode .lesson-btn.active {
+    box-shadow:
+        0 0 0 1px rgba(16, 185, 129, 0.45),
+        0 0 18px rgba(16, 185, 129, 0.55);
+}
+body.ultra-mode .btn-primary,
+body.ultra-mode .ultra-btn-primary {
+    background-size: 200% 200%;
+    animation: ultraGradientShift 6s ease infinite;
+}
+@keyframes ultraGradientShift {
+    0%, 100% { background-position: 0% 50%; }
+    50%      { background-position: 100% 50%; }
+}
+body.ultra-mode .btn-primary:hover,
+body.ultra-mode .ultra-btn-primary:hover {
+    box-shadow:
+        0 0 0 1px rgba(59, 130, 246, 0.4),
+        0 0 26px rgba(59, 130, 246, 0.6),
+        0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+/* ==================== 7. MAGNETIC TILT (только десктоп) ==================== */
+/* Лёгкий 3D-наклон карточек и кнопок при наведении (1.5-2°). */
+@media (hover: hover) and (pointer: fine) {
+    body.ultra-mode .card,
+    body.ultra-mode .auth-card,
+    body.ultra-mode .no-group-card,
+    body.ultra-mode .no-group-wrap,
+    body.ultra-mode .loading-card,
+    body.ultra-mode .student-card,
+    body.ultra-mode .stat-box,
+    body.ultra-mode .auth-features,
+    body.ultra-mode .period-panel,
+    body.ultra-mode .summary-card,
+    body.ultra-mode .account-bar,
+    body.ultra-mode .header,
+    body.ultra-mode .btn-primary,
+    body.ultra-mode .btn-secondary,
+    body.ultra-mode .action-btn,
+    body.ultra-mode .top-btn,
+    body.ultra-mode .settings-btn {
+        transform:
+            perspective(1000px)
+            rotateX(var(--tilt-x, 0deg))
+            rotateY(var(--tilt-y, 0deg));
+        transition:
+            transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+            box-shadow 0.35s ease,
+            border-color 0.3s ease,
+            translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        will-change: transform;
+    }
+}
+
+/* ==================== 8. СНЕГ-КАНВАС (снег, метеоры, ударные волны, рябь) ==================== */
+.ultra-snow {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 9990;
+}
+
+/* ==================== 9. МОДАЛКА ПРЕДУПРЕЖДЕНИЯ ==================== */
+.ultra-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+}
+.ultra-modal-overlay.open { opacity: 1; pointer-events: auto; }
+.ultra-modal {
+    width: 100%;
+    max-width: 440px;
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 22px;
+    padding: 28px 24px 24px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 0 0 1px rgba(59, 130, 246, 0.08),
+        0 24px 60px rgba(0, 0, 0, 0.6),
+        0 0 80px rgba(59, 130, 246, 0.16);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+    transform: scale(0.92) translateY(12px);
+    opacity: 0;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+}
+.ultra-modal-overlay.open .ultra-modal {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+}
+.ultra-modal-icon {
+    width: 62px; height: 62px;
+    border-radius: 18px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(129, 140, 248, 0.12));
+    border: 1px solid rgba(125, 211, 252, 0.32);
+    color: #60a5fa;
+    box-shadow: 0 0 26px rgba(59, 130, 246, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    margin-bottom: 4px;
+}
+.ultra-modal-title {
+    font-size: 17px; font-weight: 700;
+    color: var(--text, #f8fafc);
+    margin: 0;
+    line-height: 1.35;
+}
+.ultra-modal-text {
+    font-size: 13.5px; line-height: 1.55;
+    color: var(--muted, #94a3b8);
+    margin: 0 0 6px;
+}
+.ultra-modal-actions {
+    display: flex; flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin-top: 6px;
+}
+.ultra-btn {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition:
+        transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.3s ease,
+        border-color 0.25s ease,
+        background-color 0.25s ease,
+        opacity 0.25s ease;
+}
+.ultra-btn:active { transform: scale(0.98); }
+.ultra-btn-primary {
+    background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 45%, #2563eb 100%);
+    background-size: 200% 200%;
+    animation: ultraGradientShift 6s ease infinite;
+    color: #fff;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        0 4px 16px rgba(59, 130, 246, 0.45);
+}
+.ultra-btn-primary:hover {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.4),
+        0 0 26px rgba(59, 130, 246, 0.65),
+        0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.ultra-btn-secondary {
+    background: rgba(51, 65, 85, 0.55);
+    color: #cbd5e1;
+    border-color: rgba(148, 163, 184, 0.28);
+}
+.ultra-btn-secondary:hover {
+    background: rgba(51, 65, 85, 0.85);
+    color: #e2e8f0;
+    border-color: rgba(148, 163, 184, 0.45);
+}
+
+/* ==================== 10. FIXES (сохранены из прошлой версии) ==================== */
+body.ultra-mode .settings-modal-content {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: rgba(30, 41, 59, 0.88) !important;
+}
+body.ultra-mode .member-row {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: rgba(30, 41, 59, 0.85) !important;
+    overflow: visible !important;
+    position: relative;
+}
+body.ultra-mode .member-actions,
+body.ultra-mode .role-custom-select { overflow: visible !important; }
+body.ultra-mode .role-custom-options {
+    z-index: 99999 !important;
+    background-color: rgba(30, 41, 59, 0.94) !important;
+}
+body.ultra-mode .role-custom-select.open {
+    z-index: 101 !important;
+    position: relative;
+}
+body.ultra-mode .member-row:has(.role-custom-select.open),
+body.ultra-mode .member-row.ultra-open-card {
+    z-index: 100 !important;
+    position: relative;
+}
+body.ultra-mode #membersList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px !important;
+}
+body.ultra-mode #membersList .member-row {
+    margin-bottom: 0 !important;
+}
+
+/* Стеклянная кнопка «Наверх» */
+body.ultra-mode .scroll-top-btn {
+    background: rgba(30, 41, 59, 0.65) !important;
+    backdrop-filter: blur(16px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 8px 24px rgba(0, 0, 0, 0.5) !important;
+    transition:
+        transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.35s ease,
+        border-color 0.3s ease,
+        background-color 0.3s ease,
+        opacity 0.25s ease !important;
+}
+body.ultra-mode .scroll-top-btn:hover {
+    background: rgba(59, 130, 246, 0.28) !important;
+    border-color: rgba(59, 130, 246, 0.6) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.2),
+        0 0 24px rgba(59, 130, 246, 0.6),
+        0 8px 24px rgba(0, 0, 0, 0.5) !important;
+    transform: translateY(-2px) !important;
+}
+body.ultra-mode .scroll-top-btn:active {
+    transform: scale(0.95) translateY(0) !important;
+}
+
+/* ==================== 11. SCROLL REVEAL (плавное появление карточек) ==================== */
+body.ultra-mode .ultra-reveal-init {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.97;
+}
+body.ultra-mode .ultra-reveal-init.ultra-revealed {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transition:
+        opacity 0.35s ease,
+        translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+        scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ==================== 12. КОМПАКТНАЯ КНОПКА-КРИСТАЛЛ НА ТЕЛЕФОНАХ ==================== */
+@media (max-width: 600px) {
+    .ultra-toggle {
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        border-radius: 50%;
+        justify-content: center;
+        gap: 0;
+        font-size: 0;
+    }
+    .ultra-toggle .ultra-toggle-text { display: none; }
+    .ultra-toggle svg { width: 18px; height: 18px; }
+}

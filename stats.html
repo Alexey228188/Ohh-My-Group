@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Аналитика — Журнал группы</title>
-    <link rel="icon" type="image/png" href="./icon.png?v=2">
-    <link rel="shortcut icon" type="image/png" href="./icon.png?v=2">
-    <link rel="apple-touch-icon" href="./icon.png?v=2">
+    <link rel="stylesheet" href="./ultra.css">
+    <link rel="icon" type="image/png" href="./icon.png?v=3">
+    <link rel="shortcut icon" type="image/png" href="./icon.png?v=3">
+    <link rel="apple-touch-icon" href="./icon.png?v=3">
     <meta name="theme-color" content="#0f172a">
     <script src="./chart.umd.js"></script>
     <script src="./hammer.min.js"></script>
@@ -736,7 +737,7 @@
         return { totalLessons, attended, excusedCount, missed, percent, daily };
     }
 
-    /* === НОВАЯ логика для «Статистика студента»: реальные отмеченные дни === */
+    /* === Реальные отмеченные дни студента === */
     function getStudentMarkedDates(studentName, periodType) {
         if (!groupData) return [];
         const att = groupData.attendance || {};
@@ -776,9 +777,7 @@
 
         allDates.sort((a, b) => a.date - b.date);
 
-        if (periodType === 'week') {
-            return allDates.slice(-7);
-        }
+        if (periodType === 'week') return allDates.slice(-7);
         const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
         return allDates.filter(d => d.date >= monthStart && d.date <= today);
     }
@@ -867,6 +866,7 @@
         if (wrap && !wrap.contains(e.target)) wrap.classList.remove('open');
     });
 
+    /* === ГРАФИК ГРУППЫ: увеличенный хитбокс точек (pointHitRadius: 24) === */
     function renderGroupChart(dates) {
         const stats = computeGroupDayStats(dates);
         const labels = stats.map(s => s.date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }));
@@ -877,11 +877,27 @@
             type: 'line',
             data: {
                 labels,
-                datasets: [{ label: 'Посещаемость (%)', data, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.18)', borderWidth: 2, pointBackgroundColor: '#3b82f6', pointRadius: 3, fill: true, tension: 0.3 }]
+                datasets: [{
+                    label: 'Посещаемость (%)',
+                    data,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59,130,246,0.18)',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#3b82f6',
+                    pointBorderColor: '#1e293b',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 7,
+                    pointHitRadius: 24,
+                    fill: true,
+                    tension: 0.3
+                }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                /* Крупный невидимый хитбокс: наведение/тап в любую полосу дня */
+                interaction: { mode: 'nearest', axis: 'x', intersect: false },
                 plugins: {
                     legend: { display: false },
                     tooltip: { callbacks: { title: (c) => c[0].label, label: (c) => { const s = stats[c.dataIndex]; return [`Посещено: ${s.totalAttended}`, `Уваж.: ${s.totalExcused}`, `Прогулы: ${s.totalMissed}`, `Процент: ${s.percent}%`]; } } },
@@ -1132,7 +1148,7 @@
         if (dd && !dd.contains(e.target)) dd.classList.remove('open');
     });
 
-    /* === НОВАЯ логика статистики студента (реальные отмеченные дни) === */
+    /* === Статистика студента: только реальные отмеченные дни === */
     function renderStudentStats() {
         if (!groupData || !selectedStudent) return;
         const dateEntries = getStudentMarkedDates(selectedStudent, studentPeriodType);
@@ -1237,5 +1253,6 @@
     window.addEventListener('beforeunload', () => { markOffline(); });
     window.addEventListener('pagehide', () => { markOffline(); });
 </script>
+<script src="./ultra.js"></script>
 </body>
 </html>
