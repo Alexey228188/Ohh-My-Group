@@ -2,8 +2,8 @@
    Ultra Graphics Mode (Beta) — автономный подключаемый модуль.
    - Единый rAF-цикл (снег, метеоры, волны, рябь, салют медалей, 3D-lerp).
    - Кэш элементов 3D-наклона + IntersectionObserver (только видимые).
-   - DPR ≤ 1.5, спрайты вместо ctx.filter/shadowBlur.
-   - Богатый салют медалей: кометы, звёздочки, конфетти.
+   - Гироскоп с калибровкой (baseBeta/baseGamma) + автовозврат базы.
+   - DPR ≤ 1 на мобилках, ≤ 1.5 на десктопе.
    - Пауза при document.hidden.
    ======================================================================== */
 (function () {
@@ -19,22 +19,25 @@
         '.student-card, .account-bar, .header, .stat-box, ' +
         '.auth-features, .period-panel, .summary-card';
 
+    /* Основные крупные карточки и блоки — только они наклоняются в 3D.
+       Соответствует CSS-правилу .ultra-tilting (см. ultra.css). */
     var TILT_SELECTOR =
-        '.card, .auth-card, .no-group-card, .no-group-wrap, .loading-card, ' +
-        '.student-card, .stat-box, .auth-features, .period-panel, .summary-card, ' +
-        '.account-bar, .header, .small-modal, .member-row, ' +
-        '.btn-primary, .btn-secondary, .action-btn';
+        '.card, .auth-card, .no-group-card, .student-card, .stat-box, ' +
+        '.period-panel, .summary-card, .header, .small-modal';
 
     var REVEAL_SELECTOR =
         '.card, .student-card, .no-group-card, .auth-features, .stat-box, ' +
         '.rank-row, .member-row, .log-row, .by-lesson-row, .period-panel';
 
-    /* Палитры медалей */
     var MEDAL_PALETTES = {
         1: { colors: ['#fbbf24', '#f59e0b', '#fef08a', '#ffffff'], glow: '#fbbf24' },
         2: { colors: ['#38bdf8', '#f8fafc', '#93c5fd', '#67e8f9'], glow: '#93c5fd' },
         3: { colors: ['#fb923c', '#ea580c', '#fde047', '#fda4af'], glow: '#fb923c' }
     };
+
+    var isMobileDevice = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry/i.test(
+        (typeof navigator !== 'undefined' && navigator.userAgent) || ''
+    );
 
     /* ==================== СОСТОЯНИЕ ==================== */
     var snowCanvas = null, snowCtx = null, masterRaf = null;
@@ -47,19 +50,26 @@
     var meteorTimer = 2.5;
 
     var mouseX = 0, mouseY = 0, mouseXTarget = 0, mouseYTarget = 0;
-    var gyroTx = 0, gyroTy = 0, auroraCurX = 0, auroraCurY = 0, auroraTargetX = 0, auroraTargetY = 0;
+
+    /* Гироскоп */
+    var gyroTx = 0, gyroTy = 0;
+    var baseBeta = null, baseGamma = null;
+
+    /* Aurora-параллакс */
+    var auroraCurX = 0, auroraCurY = 0, auroraTargetX = 0, auroraTargetY = 0;
+
     var isHoverDevice = false;
     var paused = false;
 
-    /* Кэш 3D-элементов */
+    /* 3D-кэш */
     var visibleTiltSet = new Set();
-    var tiltStateMap = new Map(); // el → { cx, cy, mouseTx, mouseTy }
+    var tiltStateMap = new Map();
     var tiltIO = null;
     var mutationObserver = null;
     var hoveredTiltEl = null;
     var currentOpenCardTimer = null;
 
-    var snowBound = false, mouseBound = false, touchBound = false;
+    var mouseBound = false, touchBound = false;
     var pointerBound = false, gyroBound = false;
 
     /* ==================== СПРАЙТЫ ==================== */
@@ -291,8 +301,8 @@
         if (!snowCanvas || !snowCtx) return;
         snowW = window.innerWidth;
         snowH = window.innerHeight;
-        /* DPR ≤ 1.5 — экономия пикселей на Android */
-        snowDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        /* DPR ≤ 1 на мобилках, ≤ 1.5 на десктопе — экономия пикселей на Android */
+        snowDpr = isMobileDevice ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
         snowCanvas.width = Math.floor(snowW * snowDpr);
         snowCanvas.height = Math.floor(snowH * snowDpr);
         snowCanvas.style.width = snowW + 'px';
@@ -357,7 +367,6 @@
         lastT = now;
         var fm = dt * 60;
 
-        /* Параллакс мыши */
         mouseX += (mouseXTarget - mouseX) * Math.min(1, dt * 6);
         mouseY += (mouseYTarget - mouseY) * Math.min(1, dt * 6);
 
@@ -370,7 +379,6 @@
             auroraEl.style.setProperty('--aurora-tilt-y', auroraCurY.toFixed(1) + 'px');
         }
 
-        /* === SNOW CANVAS === */
         snowCtx.clearRect(0, 0, snowW, snowH);
         snowCtx.globalCompositeOperation = 'lighter';
 
@@ -384,7 +392,6 @@
         snowCtx.globalAlpha = 1;
         snowCtx.globalCompositeOperation = 'source-over';
 
-        /* === 3D LERP === */
         updateTilt(dt);
 
         masterRaf = requestAnimationFrame(masterTick);
@@ -686,7 +693,6 @@
             });
         }
 
-        /* Кап частиц */
         if (explosionParticles.length > 220) {
             explosionParticles.splice(0, explosionParticles.length - 220);
         }
@@ -703,7 +709,6 @@
                 p.y += p.vy * dt;
                 p.vx *= 0.94;
                 p.vy *= 0.94;
-                /* render */
                 var alpha = p.life / p.maxLife;
                 var streakSprite = getStreakSprite(p.color);
                 snowCtx.save();
@@ -713,7 +718,6 @@
                 snowCtx.drawImage(streakSprite, -p.length * 0.9, -p.width / 2, p.length, p.width);
                 snowCtx.restore();
 
-                /* Глоу у головы */
                 var colorSprite = getColorSprite(p.color);
                 var glowR = p.width * 6;
                 snowCtx.globalAlpha = alpha * 0.85;
@@ -746,13 +750,11 @@
                 snowCtx.fill();
                 snowCtx.restore();
 
-                /* маленький глоу */
                 var cs = getColorSprite(p.color);
                 var gr = p.size * 2.5;
                 snowCtx.globalAlpha = alpha * 0.5;
                 snowCtx.drawImage(cs, p.x - gr, p.y - gr, gr * 2, gr * 2);
             } else {
-                /* confetti */
                 p.vy += 320 * dt;
                 p.x += p.vx * dt;
                 p.y += p.vy * dt;
@@ -786,7 +788,6 @@
         var pal = MEDAL_PALETTES[rank];
         medal.style.setProperty('--medal-glow', pal.glow);
 
-        /* 3D-вспышка */
         medal.classList.remove('ultra-medal-flip');
         void medal.offsetWidth;
         medal.classList.add('ultra-medal-flip');
@@ -834,7 +835,7 @@
     function updateTilt(dt) {
         if (visibleTiltSet.size === 0) return;
 
-        var lerpFactor = 1 - Math.pow(0.85, dt * 60); /* адаптивный к фреймрейту */
+        var lerpFactor = 1 - Math.pow(0.85, dt * 60);
 
         visibleTiltSet.forEach(function (el) {
             var state = tiltStateMap.get(el);
@@ -960,17 +961,35 @@
         clearSpotlightActive();
     }
 
-    /* ==================== ГИРОСКОП ==================== */
+    /* ==================== ГИРОСКОП с калибровкой ==================== */
     function onDeviceOrientation(e) {
         if (!document.body.classList.contains('ultra-mode')) return;
         var gamma = e.gamma || 0;
         var beta = e.beta || 0;
-        var gx = Math.max(-1, Math.min(1, gamma / 30));
-        var gy = Math.max(-1, Math.min(1, (beta - 45) / 45));
-        /* Наклон карточек (в градусах) */
-        gyroTx = gy * -3;
-        gyroTy = gx * 3;
-        /* Параллакс Авроры */
+
+        /* Калибровка: запоминаем положение телефона при первом срабатывании */
+        if (baseGamma === null) {
+            baseGamma = gamma;
+            baseBeta = beta;
+        }
+
+        /* Отклонение от базового положения */
+        var deltaX = gamma - baseGamma;   /* влево-вправо */
+        var deltaY = beta - baseBeta;     /* вперёд-назад */
+
+        /* Плавный автовозврат базы, чтобы угол не залипал в краю */
+        baseGamma += deltaX * 0.02;
+        baseBeta += deltaY * 0.02;
+
+        /* Нормализация в -1..1 */
+        var gx = Math.max(-1, Math.min(1, deltaX / 30));
+        var gy = Math.max(-1, Math.min(1, deltaY / 30));
+
+        /* 3D-наклон карточек: 5-7° (используем 6°) */
+        gyroTx = gy * -6;   /* rotateX */
+        gyroTy = gx * 6;    /* rotateY */
+
+        /* Aurora parallax */
         auroraTargetX = gx * 18;
         auroraTargetY = gy * 12;
     }
@@ -996,6 +1015,7 @@
         gyroBound = false;
         window.removeEventListener('deviceorientation', onDeviceOrientation);
         gyroTx = 0; gyroTy = 0;
+        baseBeta = null; baseGamma = null;
         auroraTargetX = 0; auroraTargetY = 0;
         var aurora = document.getElementById('ultraAurora');
         if (aurora) {
@@ -1006,10 +1026,7 @@
 
     /* ==================== TILT ELEMENTS + IntersectionObserver ==================== */
     function setupTiltElements() {
-        if (tiltIO) {
-            /* Пере-observing при повторном включении */
-            tiltIO.disconnect();
-        }
+        if (tiltIO) tiltIO.disconnect();
         tiltIO = new IntersectionObserver(function (entries) {
             for (var i = 0; i < entries.length; i++) {
                 var entry = entries[i];
@@ -1163,7 +1180,6 @@
     function onVisibilityChange() {
         if (document.hidden) {
             paused = true;
-            /* Петля остановится сама при следующем тике */
         } else {
             paused = false;
             startMasterLoop();

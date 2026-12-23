@@ -866,7 +866,7 @@
         if (wrap && !wrap.contains(e.target)) wrap.classList.remove('open');
     });
 
-    /* === ГРАФИК ГРУППЫ: увеличенный хитбокс точек (pointHitRadius: 24) === */
+    /* === ГРАФИК ГРУППЫ: увеличенный хитбокс + клик вне закрывает тултип === */
     function renderGroupChart(dates) {
         const stats = computeGroupDayStats(dates);
         const labels = stats.map(s => s.date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }));
@@ -896,7 +896,6 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                /* Крупный невидимый хитбокс: наведение/тап в любую полосу дня */
                 interaction: { mode: 'nearest', axis: 'x', intersect: false },
                 plugins: {
                     legend: { display: false },
@@ -918,6 +917,37 @@
     document.getElementById('zoomInBtn').addEventListener('click', () => { if (groupChart) try { groupChart.zoom(1.25); } catch (e) {} });
     document.getElementById('zoomOutBtn').addEventListener('click', () => { if (groupChart) try { groupChart.zoom(0.8); } catch (e) {} });
     document.getElementById('zoomResetBtn').addEventListener('click', () => { if (groupChart) try { groupChart.resetZoom(); } catch (e) {} });
+
+    /* === Закрытие тултипа графика при клике в любое место === */
+    document.addEventListener('pointerdown', function (e) {
+        if (!groupChart) return;
+        var canvas = document.getElementById('groupChart');
+        if (!canvas) return;
+
+        var insideCanvas = canvas.contains(e.target);
+        var hasActivePoint = false;
+
+        if (insideCanvas) {
+            try {
+                var els = groupChart.getElementsAtEventForMode(
+                    e, 'nearest', { axis: 'x', intersect: false }, false
+                );
+                hasActivePoint = els && els.length > 0;
+            } catch (err) {
+                hasActivePoint = false;
+            }
+        }
+
+        if (!insideCanvas || !hasActivePoint) {
+            try {
+                groupChart.setActiveElements([]);
+                if (groupChart.tooltip) {
+                    groupChart.tooltip.setActiveElements([], { x: 0, y: 0 });
+                }
+                groupChart.update('none');
+            } catch (err) {}
+        }
+    });
 
     function createMedalSvg(rank) {
         let gradId, ribbon, textColor, borderColor, c1, c2, c3;

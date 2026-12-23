@@ -10,7 +10,8 @@ html, body {
 /* ========================================================================
    Ultra Graphics Mode (Beta) — премиальный визуальный режим.
    Все эффекты активируются ТОЛЬКО при body.ultra-mode.
-   Оптимизировано под Android: blur 8–10px, backface-visibility, спрайты.
+   Android-оптимизация: blur 8px только на модалках/шапке, градиентное
+   стекло на списках, backface-visibility, DPR ≤ 1.5 (1 на мобилках).
    ======================================================================== */
 
 /* ==================== 1. КНОПКА-ПЕРЕКЛЮЧАТЕЛЬ ==================== */
@@ -82,7 +83,7 @@ html, body {
     50%      { transform: rotate(18deg) scale(1.12); }
 }
 
-/* ==================== 2. AURORA-ФОН (параллакс от гироскопа = JS-lerp) ==================== */
+/* ==================== 2. AURORA-ФОН ==================== */
 .ultra-aurora {
     position: fixed;
     inset: 0;
@@ -146,28 +147,20 @@ body.ultra-mode #authCard {
     50%      { transform: translate(10%, -12%) scale(1.08); }
 }
 
-/* ==================== 3. ICE GLASSMORPHISM (blur 22→8px, GPU-friendly) ==================== */
-body.ultra-mode .card,
-body.ultra-mode .auth-card,
-body.ultra-mode .no-group-card,
-body.ultra-mode .no-group-wrap,
-body.ultra-mode .loading-card,
+/* ======================================================================
+   ГРУППА A: СТЕКЛО С BLUR (8px) — только модалки и шапки (одиночные, не
+   перерисовываются каждый кадр при скролле). Android держит 60 FPS.
+   ====================================================================== */
 body.ultra-mode .modal-content,
 body.ultra-mode .small-modal,
 body.ultra-mode .transfer-modal-content,
 body.ultra-mode .excused-modal-content,
 body.ultra-mode .help-content,
-body.ultra-mode .student-card,
-body.ultra-mode .account-bar,
 body.ultra-mode .header,
-body.ultra-mode .stat-box,
-body.ultra-mode .auth-features,
-body.ultra-mode .period-panel,
-body.ultra-mode .summary-card,
-body.ultra-mode .filters,
-body.ultra-mode .custom-select-trigger,
-body.ultra-mode .log-row,
-body.ultra-mode .by-lesson-row {
+body.ultra-mode .account-bar,
+body.ultra-mode .auth-card,
+body.ultra-mode .no-group-wrap,
+body.ultra-mode .loading-card {
     background-color: rgba(15, 23, 42, 0.44) !important;
     backdrop-filter: blur(8px) saturate(160%) !important;
     -webkit-backdrop-filter: blur(8px) saturate(160%) !important;
@@ -183,7 +176,40 @@ body.ultra-mode .by-lesson-row {
     -webkit-backface-visibility: hidden;
 }
 
-/* ==================== 4. SPOTLIGHT ::after (подсветка внутри карточки) ==================== */
+/* ======================================================================
+   ГРУППА B: МНОГОСЛОЙНОЕ ГРАДИЕНТНОЕ СТЕКЛО БЕЗ BLUR — повторяющиеся
+   списки и мелкие карточки (десятки в DOM). Визуально — то же глубокое
+   тёмное стекло, но GPU не пересчитывает размытие 60 раз/с.
+   ====================================================================== */
+body.ultra-mode .card,
+body.ultra-mode .student-card,
+body.ultra-mode .member-row,
+body.ultra-mode .stat-box,
+body.ultra-mode .period-panel,
+body.ultra-mode .summary-card,
+body.ultra-mode .auth-features,
+body.ultra-mode .no-group-card,
+body.ultra-mode .filters,
+body.ultra-mode .custom-select-trigger,
+body.ultra-mode .log-row,
+body.ultra-mode .by-lesson-row {
+    background: linear-gradient(145deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.68)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+        0 20px 40px -15px rgba(0, 0, 0, 0.55) !important;
+    transition:
+        box-shadow 0.35s ease,
+        border-color 0.3s ease,
+        background-color 0.3s ease;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+/* ==================== SPOTLIGHT ::after (внутренний блик) ==================== */
 body.ultra-mode .card,
 body.ultra-mode .auth-card,
 body.ultra-mode .no-group-card,
@@ -256,7 +282,7 @@ body.ultra-mode .ultra-spotlight-active::after {
     opacity: 1;
 }
 
-/* ==================== 5. ГРАДИЕНТНАЯ ПОДСВЕТКА РАМКИ ::before ==================== */
+/* ==================== ГРАДИЕНТНАЯ ПОДСВЕТКА РАМКИ ::before ==================== */
 body.ultra-mode .card::before,
 body.ultra-mode .auth-card::before,
 body.ultra-mode .no-group-card::before,
@@ -315,7 +341,7 @@ body.ultra-mode .ultra-spotlight-active::before {
     opacity: 1;
 }
 
-/* ==================== 6. МИКРО-АНИМАЦИИ КНОПОК ==================== */
+/* ==================== МИКРО-АНИМАЦИИ КНОПОК ==================== */
 body.ultra-mode button,
 body.ultra-mode .btn,
 body.ultra-mode .action-btn,
@@ -397,59 +423,42 @@ body.ultra-mode .ultra-btn-primary:hover {
         0 6px 20px rgba(0, 0, 0, 0.5);
 }
 
-/* ==================== 7. ПОЛНЫЙ 3D-ЭФФЕКТ (все устройства, transform через JS-lerp) ==================== */
-/* transform задаётся классом .ultra-tilting, который добавляет JS когда наклон ≠ 0.
-   В покое — НИКАКОГО transform → нет лишних composite-слоёв на мобилках. */
+/* ==================== 3D-ЭФФЕКТ: только основные крупные карточки ==================== */
+/* Matches TILT_SELECTOR в ultra.js */
 body.ultra-mode .card,
 body.ultra-mode .auth-card,
 body.ultra-mode .no-group-card,
-body.ultra-mode .no-group-wrap,
-body.ultra-mode .loading-card,
 body.ultra-mode .student-card,
 body.ultra-mode .stat-box,
-body.ultra-mode .auth-features,
 body.ultra-mode .period-panel,
 body.ultra-mode .summary-card,
-body.ultra-mode .account-bar,
 body.ultra-mode .header,
-body.ultra-mode .small-modal,
-body.ultra-mode .member-row,
-body.ultra-mode .btn-primary,
-body.ultra-mode .btn-secondary,
-body.ultra-mode .action-btn {
+body.ultra-mode .small-modal {
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
 }
 body.ultra-mode .card.ultra-tilting,
 body.ultra-mode .auth-card.ultra-tilting,
 body.ultra-mode .no-group-card.ultra-tilting,
-body.ultra-mode .no-group-wrap.ultra-tilting,
-body.ultra-mode .loading-card.ultra-tilting,
 body.ultra-mode .student-card.ultra-tilting,
 body.ultra-mode .stat-box.ultra-tilting,
-body.ultra-mode .auth-features.ultra-tilting,
 body.ultra-mode .period-panel.ultra-tilting,
 body.ultra-mode .summary-card.ultra-tilting,
-body.ultra-mode .account-bar.ultra-tilting,
 body.ultra-mode .header.ultra-tilting,
-body.ultra-mode .small-modal.ultra-tilting,
-body.ultra-mode .member-row.ultra-tilting,
-body.ultra-mode .btn-primary.ultra-tilting,
-body.ultra-mode .btn-secondary.ultra-tilting,
-body.ultra-mode .action-btn.ultra-tilting {
+body.ultra-mode .small-modal.ultra-tilting {
     transform:
-        perspective(900px)
+        perspective(800px)
         rotateX(var(--tilt-x, 0deg))
         rotateY(var(--tilt-y, 0deg));
 }
 
-/* Когда в карточке участника открыт селект ролей — карточка выравнивается */
+/* Карточка с открытым селектом ролей выравнивается */
 body.ultra-mode .member-row.ultra-open-card,
 body.ultra-mode .member-row:has(.role-custom-select.open) {
     transform: none !important;
 }
 
-/* ==================== 8. СНЕГ-КАНВАС ==================== */
+/* ==================== СНЕГ-КАНВАС ==================== */
 .ultra-snow {
     position: fixed;
     inset: 0;
@@ -459,7 +468,7 @@ body.ultra-mode .member-row:has(.role-custom-select.open) {
     z-index: 9990;
 }
 
-/* ==================== 9. МОДАЛКА ПРЕДУПРЕЖДЕНИЯ ==================== */
+/* ==================== МОДАЛКА ПРЕДУПРЕЖДЕНИЯ ==================== */
 .ultra-modal-overlay {
     position: fixed;
     inset: 0;
@@ -574,16 +583,16 @@ body.ultra-mode .member-row:has(.role-custom-select.open) {
     border-color: rgba(148, 163, 184, 0.45);
 }
 
-/* ==================== 10. FIXES (сохранены из прошлых версий) ==================== */
+/* ==================== FIXES (сохранены из прошлых версий) ==================== */
 body.ultra-mode .settings-modal-content {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background-color: rgba(30, 41, 59, 0.88) !important;
+    background: linear-gradient(145deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.88)) !important;
 }
 body.ultra-mode .member-row {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background-color: rgba(30, 41, 59, 0.85) !important;
+    background: linear-gradient(145deg, rgba(30, 41, 59, 0.90), rgba(15, 23, 42, 0.80)) !important;
     overflow: visible !important;
     position: relative;
 }
@@ -641,7 +650,7 @@ body.ultra-mode .scroll-top-btn:active {
     transform: scale(0.95) translateY(0) !important;
 }
 
-/* ==================== 11. SCROLL REVEAL ==================== */
+/* ==================== SCROLL REVEAL ==================== */
 body.ultra-mode .ultra-reveal-init {
     opacity: 0;
     translate: 0 12px;
@@ -657,7 +666,7 @@ body.ultra-mode .ultra-reveal-init.ultra-revealed {
         scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* ==================== 12. КОМПАКТНАЯ КНОПКА-КРИСТАЛЛ НА ТЕЛЕФОНАХ ==================== */
+/* ==================== КОМПАКТНАЯ КНОПКА-КРИСТАЛЛ НА ТЕЛЕФОНАХ ==================== */
 @media (max-width: 600px) {
     .ultra-toggle {
         width: 38px;
@@ -672,7 +681,7 @@ body.ultra-mode .ultra-reveal-init.ultra-revealed {
     .ultra-toggle svg { width: 18px; height: 18px; }
 }
 
-/* ==================== 13. 3D-ВСПЫШКА МЕДАЛИ ПРИ КЛИКЕ ==================== */
+/* ==================== 3D-ВСПЫШКА МЕДАЛИ ПРИ КЛИКЕ ==================== */
 body.ultra-mode .medal-wrapper.ultra-medal-flip {
     animation: ultraMedalFlip 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
     z-index: 5;
