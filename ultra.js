@@ -1,53 +1,17 @@
 /* ========================================================================
    Ultra Graphics Mode (Beta) — автономный подключаемый модуль.
-   - Кнопка-переключатель + модалка предупреждения (создаются в DOM).
-   - Aurora-фон + параллакс от гироскопа.
-   - Многослойный боко-снег + метеоры (падающие звёзды) + рипли + искры.
-   - Spotlight (мышь + тач) + 3D-наклон карточек.
-   - Ударная волна отталкивания снега при клике по медалям.
-   - Плавное появление карточек при скролле.
+   - Единый rAF-цикл (снег, метеоры, волны, рябь, салют медалей, 3D-lerp).
+   - Кэш элементов 3D-наклона + IntersectionObserver (только видимые).
+   - DPR ≤ 1.5, спрайты вместо ctx.filter/shadowBlur.
+   - Богатый салют медалей: кометы, звёздочки, конфетти.
+   - Пауза при document.hidden.
    ======================================================================== */
 (function () {
     'use strict';
 
+    /* ==================== КОНСТАНТЫ ==================== */
     var STORAGE_KEY = 'ultra_graphics_mode';
 
-    /* === Снег и его слои === */
-    var snowCanvas = null;
-    var snowCtx = null;
-    var snowRaf = null;
-    var snowFlakes = [];
-    var snowDpr = 1;
-    var snowW = 0, snowH = 0;
-    var lastT = 0;
-    var SPRITE_MID = null;
-    var SPRITE_BOKEH = null;
-
-    /* === Ударные волны / искры / импульсы снега / метеоры / рипли === */
-    var shockRings = [];
-    var shockSparks = [];
-    var snowImpulses = [];
-    var meteors = [];
-    var ripples = [];
-    var meteorTimer = 2.5;
-
-    /* === Мышь / тач / гироскоп === */
-    var mouseBound = false;
-    var touchBound = false;
-    var pointerBound = false;
-    var gyroBound = false;
-    var mouseX = 0, mouseY = 0;
-    var mouseXTarget = 0, mouseYTarget = 0;
-    var gyroGamma = 0;   // -1..1 (лево-право)
-    var gyroBeta = 0;    // -1..1 (вперёд-назад)
-    var isHoverDevice = false;
-
-    /* === Tilt / reveal === */
-    var currentTiltedCard = null;
-    var scrollRevealObserver = null;
-    var mutationObserver = null;
-
-    /* === Селекторы === */
     var SPOTLIGHT_SELECTOR =
         '.card, .auth-card, .no-group-card, .no-group-wrap, .loading-card, ' +
         '.modal-content, .small-modal, .settings-modal-content, ' +
@@ -58,17 +22,48 @@
     var TILT_SELECTOR =
         '.card, .auth-card, .no-group-card, .no-group-wrap, .loading-card, ' +
         '.student-card, .stat-box, .auth-features, .period-panel, .summary-card, ' +
-        '.account-bar, .header, ' +
-        '.btn-primary, .btn-secondary, .action-btn, .top-btn, .settings-btn';
+        '.account-bar, .header, .small-modal, .member-row, ' +
+        '.btn-primary, .btn-secondary, .action-btn';
 
     var REVEAL_SELECTOR =
         '.card, .student-card, .no-group-card, .auth-features, .stat-box, ' +
         '.rank-row, .member-row, .log-row, .by-lesson-row, .period-panel';
 
-    /* ================================================================
-       СПРАЙТЫ БОКЕ-СНЕЖИНОК
-       ================================================================ */
-    function createSprite(size, stops) {
+    /* Палитры медалей */
+    var MEDAL_PALETTES = {
+        1: { colors: ['#fbbf24', '#f59e0b', '#fef08a', '#ffffff'], glow: '#fbbf24' },
+        2: { colors: ['#38bdf8', '#f8fafc', '#93c5fd', '#67e8f9'], glow: '#93c5fd' },
+        3: { colors: ['#fb923c', '#ea580c', '#fde047', '#fda4af'], glow: '#fb923c' }
+    };
+
+    /* ==================== СОСТОЯНИЕ ==================== */
+    var snowCanvas = null, snowCtx = null, masterRaf = null;
+    var snowFlakes = [], shockRings = [], shockSparks = [], snowImpulses = [];
+    var meteors = [], ripples = [], explosionParticles = [];
+    var lastT = 0, snowDpr = 1, snowW = 0, snowH = 0;
+    var SPRITE_MID = null, SPRITE_BOKEH = null;
+    var COLOR_SPRITES = {};
+    var STREAK_SPRITES = {};
+    var meteorTimer = 2.5;
+
+    var mouseX = 0, mouseY = 0, mouseXTarget = 0, mouseYTarget = 0;
+    var gyroTx = 0, gyroTy = 0, auroraCurX = 0, auroraCurY = 0, auroraTargetX = 0, auroraTargetY = 0;
+    var isHoverDevice = false;
+    var paused = false;
+
+    /* Кэш 3D-элементов */
+    var visibleTiltSet = new Set();
+    var tiltStateMap = new Map(); // el → { cx, cy, mouseTx, mouseTy }
+    var tiltIO = null;
+    var mutationObserver = null;
+    var hoveredTiltEl = null;
+    var currentOpenCardTimer = null;
+
+    var snowBound = false, mouseBound = false, touchBound = false;
+    var pointerBound = false, gyroBound = false;
+
+    /* ==================== СПРАЙТЫ ==================== */
+    function createRadialSprite(size, stops) {
         var c = document.createElement('canvas');
         c.width = size; c.height = size;
         var ctx = c.getContext('2d');
@@ -80,25 +75,61 @@
     }
     function ensureSprites() {
         if (!SPRITE_MID) {
-            SPRITE_MID = createSprite(64, [
-                [0,    'rgba(255,255,255,1)'],
+            SPRITE_MID = createRadialSprite(64, [
+                [0, 'rgba(255,255,255,1)'],
                 [0.35, 'rgba(220,235,255,0.55)'],
-                [1,    'rgba(255,255,255,0)']
+                [1, 'rgba(255,255,255,0)']
             ]);
         }
         if (!SPRITE_BOKEH) {
-            SPRITE_BOKEH = createSprite(128, [
-                [0,    'rgba(255,255,255,0.95)'],
-                [0.4,  'rgba(230,240,255,0.55)'],
+            SPRITE_BOKEH = createRadialSprite(128, [
+                [0, 'rgba(255,255,255,0.95)'],
+                [0.4, 'rgba(230,240,255,0.55)'],
                 [0.75, 'rgba(180,210,255,0.25)'],
-                [1,    'rgba(255,255,255,0)']
+                [1, 'rgba(255,255,255,0)']
             ]);
         }
     }
+    function getColorSprite(hex) {
+        if (COLOR_SPRITES[hex]) return COLOR_SPRITES[hex];
+        var c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        var g = c.getContext('2d');
+        var grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grd.addColorStop(0, hex);
+        grd.addColorStop(0.4, hex);
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd;
+        g.fillRect(0, 0, 64, 64);
+        COLOR_SPRITES[hex] = c;
+        return c;
+    }
+    function getStreakSprite(hex) {
+        if (STREAK_SPRITES[hex]) return STREAK_SPRITES[hex];
+        var c = document.createElement('canvas');
+        c.width = 128; c.height = 16;
+        var g = c.getContext('2d');
+        var grd = g.createLinearGradient(0, 0, 128, 0);
+        grd.addColorStop(0, 'rgba(0,0,0,0)');
+        grd.addColorStop(0.55, hex);
+        grd.addColorStop(1, hex);
+        g.fillStyle = grd;
+        g.fillRect(0, 0, 128, 16);
+        STREAK_SPRITES[hex] = c;
+        return c;
+    }
+    function ensureAllPaletteSprites() {
+        for (var rank in MEDAL_PALETTES) {
+            if (!Object.prototype.hasOwnProperty.call(MEDAL_PALETTES, rank)) continue;
+            var colors = MEDAL_PALETTES[rank].colors;
+            for (var i = 0; i < colors.length; i++) {
+                getColorSprite(colors[i]);
+                getStreakSprite(colors[i]);
+            }
+        }
+    }
 
-    /* ================================================================
-       КНОПКА-ПЕРЕКЛЮЧАТЕЛЬ
-       ================================================================ */
+    /* ==================== КНОПКА-ПЕРЕКЛЮЧАТЕЛЬ ==================== */
     function createToggleButton() {
         if (document.getElementById('ultraToggle')) return;
         var btn = document.createElement('button');
@@ -127,9 +158,7 @@
         if (text) text.textContent = active ? 'Ultra: ВКЛ' : 'Ultra (Beta)';
     }
 
-    /* ================================================================
-       МОДАЛКА ПРЕДУПРЕЖДЕНИЯ
-       ================================================================ */
+    /* ==================== МОДАЛКА ПРЕДУПРЕЖДЕНИЯ ==================== */
     function createWarningModal() {
         if (document.getElementById('ultraModal')) return;
         var modal = document.createElement('div');
@@ -145,7 +174,7 @@
                 '</div>' +
                 '<h2 class="ultra-modal-title" id="ultraModalTitle">Включить режим Ultra Graphics (Beta)?</h2>' +
                 '<p class="ultra-modal-text">Активируется многослойный объёмный снег с размытием глубины, ' +
-                    'живое освещение фона, матовое стекло, падающие звёзды, реакция на гироскоп и повышенная плавность анимаций. ' +
+                    'живое освещение фона, матовое стекло, 3D-наклон карточек, падающие звёзды и гироскоп. ' +
                     'На слабых устройствах возможна повышенная нагрузка на батарею и FPS.</p>' +
                 '<div class="ultra-modal-actions">' +
                     '<button type="button" class="ultra-btn ultra-btn-primary" id="ultraModalEnable">Включить Ultra-режим</button>' +
@@ -153,7 +182,6 @@
                 '</div>' +
             '</div>';
         document.body.appendChild(modal);
-
         modal.addEventListener('click', function (e) { if (e.target === modal) closeWarningModal(); });
         modal.querySelector('#ultraModalEnable').addEventListener('click', function () {
             closeWarningModal();
@@ -170,9 +198,7 @@
         if (m) m.classList.remove('open');
     }
 
-    /* ================================================================
-       ПЕРЕКЛЮЧАТЕЛЬ
-       ================================================================ */
+    /* ==================== ПЕРЕКЛЮЧАТЕЛЬ ==================== */
     function onToggleClick() {
         if (document.body.classList.contains('ultra-mode')) disableUltra();
         else { createWarningModal(); openWarningModal(); }
@@ -181,36 +207,36 @@
         document.body.classList.add('ultra-mode');
         try { localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
         createAurora();
+        ensureAllPaletteSprites();
+        ensureSprites();
         bindMouseTracking();
         bindTouchTracking();
         bindPointerDown();
         requestGyroscope();
         startSnow();
+        setupTiltElements();
         setupScrollReveal();
         setupMutationObserver();
+        startMasterLoop();
         updateButtonState();
     }
     function disableUltra() {
         document.body.classList.remove('ultra-mode');
         try { localStorage.setItem(STORAGE_KEY, '0'); } catch (e) {}
+        stopMasterLoop();
         stopSnow();
         removeAurora();
         unbindMouseTracking();
         unbindTouchTracking();
         unbindPointerDown();
         unbindGyroscope();
+        cleanupTiltElements();
         cleanupReveal();
         cleanupMutationObserver();
-        if (currentTiltedCard) {
-            clearTilt(currentTiltedCard);
-            currentTiltedCard = null;
-        }
         updateButtonState();
     }
 
-    /* ================================================================
-       AURORA-ФОН
-       ================================================================ */
+    /* ==================== AURORA ==================== */
     function createAurora() {
         if (document.getElementById('ultraAurora')) return;
         var aurora = document.createElement('div');
@@ -227,9 +253,7 @@
         if (a) a.remove();
     }
 
-    /* ================================================================
-       СНЕГ
-       ================================================================ */
+    /* ==================== СНЕГ ==================== */
     function makeFlake(layer) {
         var r, speed, opacity, swayAmp, swayFreq, parallax;
         if (layer === 'far') {
@@ -257,11 +281,9 @@
         return {
             layer: layer, r: r, speed: speed, opacity: opacity,
             swayAmp: swayAmp, swayFreq: swayFreq, parallax: parallax,
-            x: Math.random() * snowW,
-            y: Math.random() * snowH,
+            x: Math.random() * snowW, y: Math.random() * snowH,
             phase: Math.random() * Math.PI * 2,
-            offsetX: 0, offsetY: 0,
-            impulseVx: 0, impulseVy: 0
+            offsetX: 0, offsetY: 0, impulseVx: 0, impulseVy: 0
         };
     }
 
@@ -269,7 +291,8 @@
         if (!snowCanvas || !snowCtx) return;
         snowW = window.innerWidth;
         snowH = window.innerHeight;
-        snowDpr = Math.min(window.devicePixelRatio || 1, 2);
+        /* DPR ≤ 1.5 — экономия пикселей на Android */
+        snowDpr = Math.min(window.devicePixelRatio || 1, 1.5);
         snowCanvas.width = Math.floor(snowW * snowDpr);
         snowCanvas.height = Math.floor(snowH * snowDpr);
         snowCanvas.style.width = snowW + 'px';
@@ -296,65 +319,92 @@
         var i;
         for (i = 0; i < 55; i++) snowFlakes.push(makeFlake('far'));
         for (i = 0; i < 28; i++) snowFlakes.push(makeFlake('mid'));
-        for (i = 0; i < 9;  i++) snowFlakes.push(makeFlake('near'));
+        for (i = 0; i < 9; i++) snowFlakes.push(makeFlake('near'));
 
         meteorTimer = 2 + Math.random() * 2;
-        lastT = 0;
-        snowRaf = requestAnimationFrame(snowTick);
     }
 
     function stopSnow() {
-        if (snowRaf) { cancelAnimationFrame(snowRaf); snowRaf = null; }
         if (snowCanvas) { snowCanvas.remove(); snowCanvas = null; }
         snowCtx = null;
-        snowFlakes = [];
-        shockRings = [];
-        shockSparks = [];
-        snowImpulses = [];
-        meteors = [];
-        ripples = [];
+        snowFlakes = []; shockRings = []; shockSparks = []; snowImpulses = [];
+        meteors = []; ripples = []; explosionParticles = [];
         window.removeEventListener('resize', resizeSnow);
     }
 
-    function spawnMeteor() {
-        var startX = snowW * (0.5 + Math.random() * 0.6);
-        var startY = -30;
-        var angle = Math.PI / 4 + (Math.random() - 0.5) * 0.4; // ~45° ± 12°
-        var speed = 500 + Math.random() * 400;
-        var life = 1.8 + Math.random() * 0.7;
-        meteors.push({
-            x: startX, y: startY,
-            vx: -Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            life: life, maxLife: life,
-            length: 120 + Math.random() * 100
-        });
+    /* ==================== МАСТЕР-ЦИКЛ ==================== */
+    function startMasterLoop() {
+        if (masterRaf !== null) return;
+        if (paused) return;
+        lastT = 0;
+        masterRaf = requestAnimationFrame(masterTick);
+    }
+    function stopMasterLoop() {
+        if (masterRaf !== null) {
+            cancelAnimationFrame(masterRaf);
+            masterRaf = null;
+        }
     }
 
-    function snowTick(now) {
-        if (!snowCtx) { snowRaf = null; return; }
+    function masterTick(now) {
+        if (paused || !snowCtx) {
+            masterRaf = null;
+            return;
+        }
         if (!lastT) lastT = now;
         var dt = (now - lastT) / 1000;
         if (dt > 0.06) dt = 0.06;
         lastT = now;
         var fm = dt * 60;
 
-        /* Мышь для параллакса */
+        /* Параллакс мыши */
         mouseX += (mouseXTarget - mouseX) * Math.min(1, dt * 6);
         mouseY += (mouseYTarget - mouseY) * Math.min(1, dt * 6);
-        var mouseOffX = (mouseX - snowW / 2) / snowW;
-        var mouseOffY = (mouseY - snowH / 2) / snowH;
 
+        /* Aurora-lerp */
+        auroraCurX += (auroraTargetX - auroraCurX) * Math.min(1, dt * 5);
+        auroraCurY += (auroraTargetY - auroraCurY) * Math.min(1, dt * 5);
+        var auroraEl = document.getElementById('ultraAurora');
+        if (auroraEl && (Math.abs(auroraCurX) > 0.05 || Math.abs(auroraCurY) > 0.05 || auroraTargetX || auroraTargetY)) {
+            auroraEl.style.setProperty('--aurora-tilt-x', auroraCurX.toFixed(1) + 'px');
+            auroraEl.style.setProperty('--aurora-tilt-y', auroraCurY.toFixed(1) + 'px');
+        }
+
+        /* === SNOW CANVAS === */
         snowCtx.clearRect(0, 0, snowW, snowH);
         snowCtx.globalCompositeOperation = 'lighter';
 
-        /* Impulse lifetime */
-        for (var wi = snowImpulses.length - 1; wi >= 0; wi--) {
-            snowImpulses[wi].life -= dt;
-            if (snowImpulses[wi].life <= 0) snowImpulses.splice(wi, 1);
-        }
+        updateMeteors(dt);
+        updateSnow(dt, fm);
+        updateShockRings(dt);
+        updateSparks(dt);
+        updateRipples(dt);
+        updateExplosionParticles(dt);
 
-        /* === МЕТЕОРЫ === */
+        snowCtx.globalAlpha = 1;
+        snowCtx.globalCompositeOperation = 'source-over';
+
+        /* === 3D LERP === */
+        updateTilt(dt);
+
+        masterRaf = requestAnimationFrame(masterTick);
+    }
+
+    /* ==================== МЕТЕОРЫ ==================== */
+    function spawnMeteor() {
+        var startX = snowW * (0.5 + Math.random() * 0.6);
+        var angle = Math.PI / 4 + (Math.random() - 0.5) * 0.4;
+        var speed = 500 + Math.random() * 400;
+        var life = 1.8 + Math.random() * 0.7;
+        meteors.push({
+            x: startX, y: -30,
+            vx: -Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: life, maxLife: life,
+            length: 120 + Math.random() * 100
+        });
+    }
+    function updateMeteors(dt) {
         meteorTimer -= dt;
         if (meteorTimer <= 0) {
             spawnMeteor();
@@ -387,21 +437,23 @@
             snowCtx.lineTo(tailX, tailY);
             snowCtx.stroke();
 
-            snowCtx.fillStyle = 'rgba(255,255,255,' + mAlpha.toFixed(2) + ')';
-            snowCtx.beginPath();
-            snowCtx.arc(met.x, met.y, 2.2, 0, Math.PI * 2);
-            snowCtx.fill();
+            snowCtx.globalAlpha = mAlpha;
+            var glow = getColorSprite('#ffffff');
+            snowCtx.drawImage(glow, met.x - 14, met.y - 14, 28, 28);
+            snowCtx.globalAlpha = 1;
+        }
+    }
 
-            var glowGrad = snowCtx.createRadialGradient(met.x, met.y, 0, met.x, met.y, 14);
-            glowGrad.addColorStop(0, 'rgba(147,197,253,' + (mAlpha * 0.55).toFixed(2) + ')');
-            glowGrad.addColorStop(1, 'rgba(147,197,253,0)');
-            snowCtx.fillStyle = glowGrad;
-            snowCtx.beginPath();
-            snowCtx.arc(met.x, met.y, 14, 0, Math.PI * 2);
-            snowCtx.fill();
+    /* ==================== СНЕЖИНКИ ==================== */
+    function updateSnow(dt, fm) {
+        var mouseOffX = (mouseX - snowW / 2) / snowW;
+        var mouseOffY = (mouseY - snowH / 2) / snowH;
+
+        for (var wi = snowImpulses.length - 1; wi >= 0; wi--) {
+            snowImpulses[wi].life -= dt;
+            if (snowImpulses[wi].life <= 0) snowImpulses.splice(wi, 1);
         }
 
-        /* === СНЕЖИНКИ === */
         for (var i = 0; i < snowFlakes.length; i++) {
             var f = snowFlakes[i];
             f.y += f.speed * dt;
@@ -433,13 +485,12 @@
             f.offsetY *= 0.97;
 
             var swayX = Math.sin(f.phase) * f.swayAmp;
-            /* Параллакс: мышь + гироскоп (на мобильном) */
             var px = f.x + f.offsetX + swayX
                 + mouseOffX * 30 * f.parallax
-                + gyroGamma * 40 * f.parallax;
+                + gyroTx * 40 * f.parallax;
             var py = f.y + f.offsetY
                 + mouseOffY * 12 * f.parallax
-                + gyroBeta * 24 * f.parallax;
+                + gyroTy * 24 * f.parallax;
 
             var alpha = f.opacity;
             var distBottom = snowH - py;
@@ -471,8 +522,37 @@
                 f.impulseVx = 0; f.impulseVy = 0;
             }
         }
+    }
 
-        /* === КОЛЬЦА УДАРНЫХ ВОЛН (от медалей) === */
+    /* ==================== УДАРНАЯ ВОЛНА ==================== */
+    function spawnShockwave(x, y, color) {
+        shockRings.push({
+            x: x, y: y, color: color,
+            maxRadius: 240, life: 0.9, maxLife: 0.9
+        });
+        shockRings.push({
+            x: x, y: y, color: '#ffffff',
+            maxRadius: 160, life: 0.7, maxLife: 0.7
+        });
+        for (var i = 0; i < 50; i++) {
+            var ang = Math.random() * Math.PI * 2;
+            var sp = 80 + Math.random() * 340;
+            shockSparks.push({
+                x: x, y: y,
+                vx: Math.cos(ang) * sp,
+                vy: Math.sin(ang) * sp - 60,
+                color: (Math.random() < 0.55) ? color : '#ffffff',
+                size: 1.4 + Math.random() * 2.4,
+                life: 0.6 + Math.random() * 0.8,
+                maxLife: 1.4
+            });
+        }
+        snowImpulses.push({
+            x: x, y: y, strength: 42000,
+            maxRadius: 300, life: 0.9, maxLife: 0.9
+        });
+    }
+    function updateShockRings(dt) {
         for (var ri = shockRings.length - 1; ri >= 0; ri--) {
             var r = shockRings[ri];
             r.life -= dt;
@@ -486,8 +566,8 @@
             snowCtx.lineWidth = Math.max(1, 8 * (1 - p));
             snowCtx.stroke();
         }
-
-        /* === ИСКРЫ (от медалей) === */
+    }
+    function updateSparks(dt) {
         for (var si = shockSparks.length - 1; si >= 0; si--) {
             var s = shockSparks[si];
             s.life -= dt;
@@ -503,8 +583,10 @@
             snowCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
             snowCtx.fill();
         }
+    }
 
-        /* === РИПЛИ (от кликов/тапов) === */
+    /* ==================== РЯБЬ ==================== */
+    function updateRipples(dt) {
         for (var rp = ripples.length - 1; rp >= 0; rp--) {
             var rip = ripples[rp];
             rip.life -= dt;
@@ -518,169 +600,10 @@
             snowCtx.arc(rip.x, rip.y, rrad, 0, Math.PI * 2);
             snowCtx.stroke();
         }
-
-        snowCtx.globalAlpha = 1;
-        snowCtx.globalCompositeOperation = 'source-over';
-        snowRaf = requestAnimationFrame(snowTick);
     }
-
-    /* ================================================================
-       УДАРНАЯ ВОЛНА ОТ МЕДАЛИ
-       ================================================================ */
-    function spawnShockwave(x, y, color) {
-        shockRings.push({
-            x: x, y: y, color: color, radius: 0,
-            maxRadius: 220, life: 0.85, maxLife: 0.85
-        });
-        for (var i = 0; i < 44; i++) {
-            var ang = Math.random() * Math.PI * 2;
-            var sp = 80 + Math.random() * 320;
-            shockSparks.push({
-                x: x, y: y,
-                vx: Math.cos(ang) * sp,
-                vy: Math.sin(ang) * sp - 60,
-                color: (Math.random() < 0.55) ? color : '#ffffff',
-                size: 1.4 + Math.random() * 2.2,
-                life: 0.6 + Math.random() * 0.7,
-                maxLife: 1.3
-            });
-        }
-        snowImpulses.push({
-            x: x, y: y, strength: 40000,
-            maxRadius: 280, life: 0.9, maxLife: 0.9
-        });
-    }
-
-    function onMedalClick(e) {
-        if (!document.body.classList.contains('ultra-mode')) return;
-        var t = e.target;
-        if (!t || !t.closest) return;
-        var medal = t.closest('.medal-wrapper');
-        if (!medal) return;
-        var color = '#fbbf24';
-        if (medal.classList.contains('silver')) color = '#e2e8f0';
-        else if (medal.classList.contains('bronze')) color = '#f59e0b';
-        var r = medal.getBoundingClientRect();
-        spawnShockwave(r.left + r.width / 2, r.top + r.height / 2, color);
-    }
-
-    /* ================================================================
-       SPOTLIGHT (мышь + тач)
-       ================================================================ */
-    function clearSpotlightActive() {
-        var els = document.querySelectorAll('.ultra-spotlight-active');
-        for (var i = 0; i < els.length; i++) els[i].classList.remove('ultra-spotlight-active');
-    }
-
-    function updateSpotlight(target, cx, cy) {
-        if (!target || !target.closest) return;
-        var card = target.closest(SPOTLIGHT_SELECTOR);
-        if (!card) { clearSpotlightActive(); return; }
-        var rect = card.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        var x = ((cx - rect.left) / rect.width) * 100;
-        var y = ((cy - rect.top) / rect.height) * 100;
-        card.style.setProperty('--mouse-x', x.toFixed(2) + '%');
-        card.style.setProperty('--mouse-y', y.toFixed(2) + '%');
-        card.classList.add('ultra-spotlight-active');
-        var act = document.querySelectorAll('.ultra-spotlight-active');
-        for (var i = 0; i < act.length; i++) {
-            if (act[i] !== card) act[i].classList.remove('ultra-spotlight-active');
-        }
-    }
-
-    /* ================================================================
-       TILT (магнитный 3D-наклон на десктопе)
-       ================================================================ */
-    function applyTilt(card, clientX, clientY) {
-        var rect = card.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return;
-        var relX = (clientX - rect.left) / rect.width - 0.5;  // -0.5..0.5
-        var relY = (clientY - rect.top) / rect.height - 0.5;
-        var maxTilt = 2;
-        var tiltY = relX * maxTilt * 2;   // rotateY по горизонтали
-        var tiltX = -relY * maxTilt * 2;  // rotateX по вертикали
-        card.style.setProperty('--tilt-x', tiltX.toFixed(2) + 'deg');
-        card.style.setProperty('--tilt-y', tiltY.toFixed(2) + 'deg');
-    }
-    function clearTilt(card) {
-        if (!card) return;
-        card.style.setProperty('--tilt-x', '0deg');
-        card.style.setProperty('--tilt-y', '0deg');
-    }
-
-    function onMouseMove(e) {
-        mouseXTarget = e.clientX;
-        mouseYTarget = e.clientY;
-        updateSpotlight(e.target, e.clientX, e.clientY);
-
-        if (isHoverDevice) {
-            var card = e.target && e.target.closest ? e.target.closest(TILT_SELECTOR) : null;
-            if (card) {
-                applyTilt(card, e.clientX, e.clientY);
-                if (currentTiltedCard !== card) {
-                    if (currentTiltedCard) clearTilt(currentTiltedCard);
-                    currentTiltedCard = card;
-                }
-            } else if (currentTiltedCard) {
-                clearTilt(currentTiltedCard);
-                currentTiltedCard = null;
-            }
-        }
-    }
-    function bindMouseTracking() {
-        if (mouseBound) return;
-        mouseBound = true;
-        window.addEventListener('mousemove', onMouseMove, { passive: true });
-    }
-    function unbindMouseTracking() {
-        if (!mouseBound) return;
-        mouseBound = false;
-        window.removeEventListener('mousemove', onMouseMove);
-    }
-
-    function onTouchStart(e) {
-        if (!e.touches || e.touches.length === 0) return;
-        var t = e.touches[0];
-        mouseXTarget = t.clientX;
-        mouseYTarget = t.clientY;
-        var target = document.elementFromPoint(t.clientX, t.clientY);
-        if (target) updateSpotlight(target, t.clientX, t.clientY);
-    }
-    function onTouchMove(e) {
-        if (!e.touches || e.touches.length === 0) return;
-        var t = e.touches[0];
-        mouseXTarget = t.clientX;
-        mouseYTarget = t.clientY;
-        var target = document.elementFromPoint(t.clientX, t.clientY);
-        if (target) updateSpotlight(target, t.clientX, t.clientY);
-    }
-    function onTouchEnd() { clearSpotlightActive(); }
-    function bindTouchTracking() {
-        if (touchBound) return;
-        touchBound = true;
-        window.addEventListener('touchstart', onTouchStart, { passive: true });
-        window.addEventListener('touchmove', onTouchMove, { passive: true });
-        window.addEventListener('touchend', onTouchEnd, { passive: true });
-        window.addEventListener('touchcancel', onTouchEnd, { passive: true });
-    }
-    function unbindTouchTracking() {
-        if (!touchBound) return;
-        touchBound = false;
-        window.removeEventListener('touchstart', onTouchStart);
-        window.removeEventListener('touchmove', onTouchMove);
-        window.removeEventListener('touchend', onTouchEnd);
-        window.removeEventListener('touchcancel', onTouchEnd);
-        clearSpotlightActive();
-    }
-
-    /* ================================================================
-       РИПЛИ ПРИ CLICK/POINTERDOWN
-       ================================================================ */
     function onPointerDown(e) {
         if (!document.body.classList.contains('ultra-mode')) return;
-        var x = e.clientX;
-        var y = e.clientY;
+        var x = e.clientX, y = e.clientY;
         if (typeof x !== 'number' || typeof y !== 'number') return;
         ripples.push({ x: x, y: y, maxR: 90, life: 0.5, maxLife: 0.5 });
         snowImpulses.push({
@@ -700,21 +623,356 @@
         window.removeEventListener('pointerdown', onPointerDown);
     }
 
-    /* ================================================================
-       ГИРОСКОП (deviceorientation)
-       ================================================================ */
+    /* ==================== САЛЮТ МЕДАЛЕЙ ==================== */
+    function spawnMedalExplosion(x, y, rank) {
+        var pal = MEDAL_PALETTES[rank] || MEDAL_PALETTES[1];
+        var cols = pal.colors;
+
+        /* 1. Кометы (streaks) — 12 лучей */
+        for (var i = 0; i < 12; i++) {
+            var angle = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+            var speed = 420 + Math.random() * 260;
+            var startDist = 8 + Math.random() * 12;
+            explosionParticles.push({
+                type: 'streak',
+                x: x + Math.cos(angle) * startDist,
+                y: y + Math.sin(angle) * startDist,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1.1 + Math.random() * 0.4,
+                maxLife: 1.5,
+                color: cols[i % cols.length],
+                width: 3 + Math.random() * 2,
+                length: 60 + Math.random() * 80
+            });
+        }
+
+        /* 2. Четырёхлучевые звёздочки — 22 */
+        for (var i = 0; i < 22; i++) {
+            var angle = Math.random() * Math.PI * 2;
+            var speed = 100 + Math.random() * 320;
+            explosionParticles.push({
+                type: 'sparkle',
+                x: x + (Math.random() - 0.5) * 30,
+                y: y + (Math.random() - 0.5) * 30,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 40,
+                life: 1.3 + Math.random() * 0.6,
+                maxLife: 1.9,
+                color: cols[Math.floor(Math.random() * cols.length)],
+                size: 4 + Math.random() * 5,
+                rot: Math.random() * Math.PI * 2,
+                rotV: (Math.random() - 0.5) * 9
+            });
+        }
+
+        /* 3. Конфетти-лепестки — 30 фонтаном вверх */
+        for (var i = 0; i < 30; i++) {
+            var angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+            var speed = 200 + Math.random() * 420;
+            explosionParticles.push({
+                type: 'confetti',
+                x: x + (Math.random() - 0.5) * 20,
+                y: y + (Math.random() - 0.5) * 10,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1.8 + Math.random() * 1.2,
+                maxLife: 3.0,
+                color: cols[Math.floor(Math.random() * cols.length)],
+                width: 5 + Math.random() * 6,
+                height: 3 + Math.random() * 4,
+                rot: Math.random() * Math.PI * 2,
+                rotV: (Math.random() - 0.5) * 12
+            });
+        }
+
+        /* Кап частиц */
+        if (explosionParticles.length > 220) {
+            explosionParticles.splice(0, explosionParticles.length - 220);
+        }
+    }
+
+    function updateExplosionParticles(dt) {
+        for (var i = explosionParticles.length - 1; i >= 0; i--) {
+            var p = explosionParticles[i];
+            p.life -= dt;
+            if (p.life <= 0) { explosionParticles.splice(i, 1); continue; }
+
+            if (p.type === 'streak') {
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.94;
+                p.vy *= 0.94;
+                /* render */
+                var alpha = p.life / p.maxLife;
+                var streakSprite = getStreakSprite(p.color);
+                snowCtx.save();
+                snowCtx.translate(p.x, p.y);
+                snowCtx.rotate(Math.atan2(p.vy, p.vx));
+                snowCtx.globalAlpha = alpha;
+                snowCtx.drawImage(streakSprite, -p.length * 0.9, -p.width / 2, p.length, p.width);
+                snowCtx.restore();
+
+                /* Глоу у головы */
+                var colorSprite = getColorSprite(p.color);
+                var glowR = p.width * 6;
+                snowCtx.globalAlpha = alpha * 0.85;
+                snowCtx.drawImage(colorSprite, p.x - glowR, p.y - glowR, glowR * 2, glowR * 2);
+            } else if (p.type === 'sparkle') {
+                p.vy += 220 * dt;
+                p.vx *= 0.97;
+                p.vy *= 0.97;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.rot += p.rotV * dt;
+
+                var alpha = p.life / p.maxLife;
+                snowCtx.save();
+                snowCtx.translate(p.x, p.y);
+                snowCtx.rotate(p.rot);
+                snowCtx.globalAlpha = alpha;
+                snowCtx.fillStyle = p.color;
+                snowCtx.beginPath();
+                var sz = p.size;
+                snowCtx.moveTo(0, -sz);
+                snowCtx.lineTo(sz * 0.3, -sz * 0.3);
+                snowCtx.lineTo(sz, 0);
+                snowCtx.lineTo(sz * 0.3, sz * 0.3);
+                snowCtx.lineTo(0, sz);
+                snowCtx.lineTo(-sz * 0.3, sz * 0.3);
+                snowCtx.lineTo(-sz, 0);
+                snowCtx.lineTo(-sz * 0.3, -sz * 0.3);
+                snowCtx.closePath();
+                snowCtx.fill();
+                snowCtx.restore();
+
+                /* маленький глоу */
+                var cs = getColorSprite(p.color);
+                var gr = p.size * 2.5;
+                snowCtx.globalAlpha = alpha * 0.5;
+                snowCtx.drawImage(cs, p.x - gr, p.y - gr, gr * 2, gr * 2);
+            } else {
+                /* confetti */
+                p.vy += 320 * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.985;
+                p.vy *= 0.985;
+                p.rot += p.rotV * dt;
+
+                var alpha = Math.min(1, p.life / (p.maxLife * 0.4));
+                snowCtx.save();
+                snowCtx.translate(p.x, p.y);
+                snowCtx.rotate(p.rot);
+                snowCtx.globalAlpha = alpha * 0.95;
+                snowCtx.fillStyle = p.color;
+                snowCtx.fillRect(-p.width / 2, -p.height / 2, p.width, p.height);
+                snowCtx.restore();
+            }
+        }
+    }
+
+    function onMedalClick(e) {
+        if (!document.body.classList.contains('ultra-mode')) return;
+        var t = e.target;
+        if (!t || !t.closest) return;
+        var medal = t.closest('.medal-wrapper');
+        if (!medal) return;
+
+        var rank = 1;
+        if (medal.classList.contains('silver')) rank = 2;
+        else if (medal.classList.contains('bronze')) rank = 3;
+
+        var pal = MEDAL_PALETTES[rank];
+        medal.style.setProperty('--medal-glow', pal.glow);
+
+        /* 3D-вспышка */
+        medal.classList.remove('ultra-medal-flip');
+        void medal.offsetWidth;
+        medal.classList.add('ultra-medal-flip');
+        setTimeout(function () {
+            medal.classList.remove('ultra-medal-flip');
+            medal.style.removeProperty('--medal-glow');
+        }, 650);
+
+        var r = medal.getBoundingClientRect();
+        var cx = r.left + r.width / 2;
+        var cy = r.top + r.height / 2;
+
+        spawnMedalExplosion(cx, cy, rank);
+        spawnShockwave(cx, cy, pal.glow);
+    }
+
+    /* ==================== SPOTLIGHT ==================== */
+    function clearSpotlightActive() {
+        var els = document.querySelectorAll('.ultra-spotlight-active');
+        for (var i = 0; i < els.length; i++) els[i].classList.remove('ultra-spotlight-active');
+    }
+    function updateSpotlight(target, cx, cy) {
+        if (!target || !target.closest) return;
+        var card = target.closest(SPOTLIGHT_SELECTOR);
+        if (!card) { clearSpotlightActive(); return; }
+        var rect = card.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        var x = ((cx - rect.left) / rect.width) * 100;
+        var y = ((cy - rect.top) / rect.height) * 100;
+        card.style.setProperty('--mouse-x', x.toFixed(2) + '%');
+        card.style.setProperty('--mouse-y', y.toFixed(2) + '%');
+        card.classList.add('ultra-spotlight-active');
+        var act = document.querySelectorAll('.ultra-spotlight-active');
+        for (var i = 0; i < act.length; i++) {
+            if (act[i] !== card) act[i].classList.remove('ultra-spotlight-active');
+        }
+    }
+
+    /* ==================== 3D НАКЛОН (lerp) ==================== */
+    function isDropdownOpenIn(el) {
+        return el.classList.contains('ultra-open-card') ||
+            (el.querySelector && el.querySelector('.role-custom-select.open'));
+    }
+
+    function updateTilt(dt) {
+        if (visibleTiltSet.size === 0) return;
+
+        var lerpFactor = 1 - Math.pow(0.85, dt * 60); /* адаптивный к фреймрейту */
+
+        visibleTiltSet.forEach(function (el) {
+            var state = tiltStateMap.get(el);
+            if (!state) {
+                state = { cx: 0, cy: 0, mouseTx: 0, mouseTy: 0 };
+                tiltStateMap.set(el, state);
+            }
+
+            if (isDropdownOpenIn(el)) {
+                if (el.classList.contains('ultra-tilting')) el.classList.remove('ultra-tilting');
+                el.style.setProperty('--tilt-x', '0deg');
+                el.style.setProperty('--tilt-y', '0deg');
+                state.cx = 0;
+                state.cy = 0;
+                return;
+            }
+
+            var targetX = state.mouseTx + gyroTx;
+            var targetY = state.mouseTy + gyroTy;
+
+            state.cx += (targetX - state.cx) * lerpFactor;
+            state.cy += (targetY - state.cy) * lerpFactor;
+
+            var nearZero = Math.abs(state.cx) < 0.03 && Math.abs(state.cy) < 0.03 &&
+                          Math.abs(targetX) < 0.03 && Math.abs(targetY) < 0.03;
+
+            if (nearZero) {
+                state.cx = 0;
+                state.cy = 0;
+                if (el.classList.contains('ultra-tilting')) {
+                    el.classList.remove('ultra-tilting');
+                }
+                el.style.setProperty('--tilt-x', '0deg');
+                el.style.setProperty('--tilt-y', '0deg');
+            } else {
+                if (!el.classList.contains('ultra-tilting')) {
+                    el.classList.add('ultra-tilting');
+                }
+                el.style.setProperty('--tilt-x', state.cx.toFixed(2) + 'deg');
+                el.style.setProperty('--tilt-y', state.cy.toFixed(2) + 'deg');
+            }
+        });
+    }
+
+    function onMouseMove(e) {
+        mouseXTarget = e.clientX;
+        mouseYTarget = e.clientY;
+        updateSpotlight(e.target, e.clientX, e.clientY);
+
+        if (!isHoverDevice) return;
+
+        var card = e.target && e.target.closest ? e.target.closest(TILT_SELECTOR) : null;
+        if (card) {
+            if (hoveredTiltEl && hoveredTiltEl !== card) {
+                var oldState = tiltStateMap.get(hoveredTiltEl);
+                if (oldState) { oldState.mouseTx = 0; oldState.mouseTy = 0; }
+            }
+            hoveredTiltEl = card;
+            var rect = card.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                var relX = (e.clientX - rect.left) / rect.width - 0.5;
+                var relY = (e.clientY - rect.top) / rect.height - 0.5;
+                var st = tiltStateMap.get(card);
+                if (!st) { st = { cx: 0, cy: 0, mouseTx: 0, mouseTy: 0 }; tiltStateMap.set(card, st); }
+                st.mouseTx = -relY * 4;
+                st.mouseTy = relX * 4;
+            }
+        } else if (hoveredTiltEl) {
+            var oldState = tiltStateMap.get(hoveredTiltEl);
+            if (oldState) { oldState.mouseTx = 0; oldState.mouseTy = 0; }
+            hoveredTiltEl = null;
+        }
+    }
+
+    function onTouchStart(e) {
+        if (!e.touches || e.touches.length === 0) return;
+        var t = e.touches[0];
+        mouseXTarget = t.clientX;
+        mouseYTarget = t.clientY;
+        var target = document.elementFromPoint(t.clientX, t.clientY);
+        if (target) updateSpotlight(target, t.clientX, t.clientY);
+    }
+    function onTouchMove(e) {
+        if (!e.touches || e.touches.length === 0) return;
+        var t = e.touches[0];
+        mouseXTarget = t.clientX;
+        mouseYTarget = t.clientY;
+        var target = document.elementFromPoint(t.clientX, t.clientY);
+        if (target) updateSpotlight(target, t.clientX, t.clientY);
+    }
+    function onTouchEnd() { clearSpotlightActive(); }
+
+    function bindMouseTracking() {
+        if (mouseBound) return;
+        mouseBound = true;
+        window.addEventListener('mousemove', onMouseMove, { passive: true });
+    }
+    function unbindMouseTracking() {
+        if (!mouseBound) return;
+        mouseBound = false;
+        window.removeEventListener('mousemove', onMouseMove);
+        if (hoveredTiltEl) {
+            var st = tiltStateMap.get(hoveredTiltEl);
+            if (st) { st.mouseTx = 0; st.mouseTy = 0; }
+            hoveredTiltEl = null;
+        }
+    }
+    function bindTouchTracking() {
+        if (touchBound) return;
+        touchBound = true;
+        window.addEventListener('touchstart', onTouchStart, { passive: true });
+        window.addEventListener('touchmove', onTouchMove, { passive: true });
+        window.addEventListener('touchend', onTouchEnd, { passive: true });
+        window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    }
+    function unbindTouchTracking() {
+        if (!touchBound) return;
+        touchBound = false;
+        window.removeEventListener('touchstart', onTouchStart);
+        window.removeEventListener('touchmove', onTouchMove);
+        window.removeEventListener('touchend', onTouchEnd);
+        window.removeEventListener('touchcancel', onTouchEnd);
+        clearSpotlightActive();
+    }
+
+    /* ==================== ГИРОСКОП ==================== */
     function onDeviceOrientation(e) {
         if (!document.body.classList.contains('ultra-mode')) return;
-        var gamma = e.gamma || 0;   // -90..90, лево-право
-        var beta = e.beta || 0;     // -180..180, вперёд-назад
-        gyroGamma = Math.max(-1, Math.min(1, gamma / 45));
-        gyroBeta = Math.max(-1, Math.min(1, (beta - 45) / 45));
-
-        var aurora = document.getElementById('ultraAurora');
-        if (aurora) {
-            aurora.style.setProperty('--aurora-tilt-x', (gyroGamma * 24).toFixed(1) + 'px');
-            aurora.style.setProperty('--aurora-tilt-y', (gyroBeta * 16).toFixed(1) + 'px');
-        }
+        var gamma = e.gamma || 0;
+        var beta = e.beta || 0;
+        var gx = Math.max(-1, Math.min(1, gamma / 30));
+        var gy = Math.max(-1, Math.min(1, (beta - 45) / 45));
+        /* Наклон карточек (в градусах) */
+        gyroTx = gy * -3;
+        gyroTy = gx * 3;
+        /* Параллакс Авроры */
+        auroraTargetX = gx * 18;
+        auroraTargetY = gy * 12;
     }
     function requestGyroscope() {
         if (gyroBound) return;
@@ -727,7 +985,7 @@
                         gyroBound = true;
                     }
                 })
-                .catch(function () { /* permission denied */ });
+                .catch(function () {});
         } else {
             window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
             gyroBound = true;
@@ -737,7 +995,8 @@
         if (!gyroBound) return;
         gyroBound = false;
         window.removeEventListener('deviceorientation', onDeviceOrientation);
-        gyroGamma = 0; gyroBeta = 0;
+        gyroTx = 0; gyroTy = 0;
+        auroraTargetX = 0; auroraTargetY = 0;
         var aurora = document.getElementById('ultraAurora');
         if (aurora) {
             aurora.style.setProperty('--aurora-tilt-x', '0px');
@@ -745,9 +1004,50 @@
         }
     }
 
-    /* ================================================================
-       SCROLL REVEAL (IntersectionObserver)
-       ================================================================ */
+    /* ==================== TILT ELEMENTS + IntersectionObserver ==================== */
+    function setupTiltElements() {
+        if (tiltIO) {
+            /* Пере-observing при повторном включении */
+            tiltIO.disconnect();
+        }
+        tiltIO = new IntersectionObserver(function (entries) {
+            for (var i = 0; i < entries.length; i++) {
+                var entry = entries[i];
+                var el = entry.target;
+                if (entry.isIntersecting) {
+                    visibleTiltSet.add(el);
+                    if (!tiltStateMap.has(el)) {
+                        tiltStateMap.set(el, { cx: 0, cy: 0, mouseTx: 0, mouseTy: 0 });
+                    }
+                } else {
+                    visibleTiltSet.delete(el);
+                    el.style.setProperty('--tilt-x', '0deg');
+                    el.style.setProperty('--tilt-y', '0deg');
+                    if (el.classList.contains('ultra-tilting')) el.classList.remove('ultra-tilting');
+                }
+            }
+        }, { rootMargin: '80px' });
+
+        var all = document.querySelectorAll(TILT_SELECTOR);
+        for (var i = 0; i < all.length; i++) tiltIO.observe(all[i]);
+    }
+    function cleanupTiltElements() {
+        if (tiltIO) {
+            tiltIO.disconnect();
+            tiltIO = null;
+        }
+        visibleTiltSet.forEach(function (el) {
+            el.classList.remove('ultra-tilting');
+            el.style.setProperty('--tilt-x', '0deg');
+            el.style.setProperty('--tilt-y', '0deg');
+        });
+        visibleTiltSet.clear();
+        tiltStateMap.clear();
+        hoveredTiltEl = null;
+    }
+
+    /* ==================== SCROLL REVEAL ==================== */
+    var scrollRevealObserver = null;
     function setupScrollReveal() {
         if (scrollRevealObserver) return;
         if (!('IntersectionObserver' in window)) return;
@@ -764,12 +1064,10 @@
         var targets = document.querySelectorAll(REVEAL_SELECTOR);
         for (var i = 0; i < targets.length; i++) observeRevealTarget(targets[i]);
     }
-
     function observeRevealTarget(el) {
         if (!scrollRevealObserver || !el) return;
         if (el.classList.contains('ultra-revealed')) return;
         if (el.dataset.ultraRevealInit) return;
-        /* Если элемент уже в viewport — сразу показываем */
         var rect = el.getBoundingClientRect();
         if (rect.top < window.innerHeight && rect.bottom > 0) {
             el.classList.add('ultra-revealed');
@@ -780,7 +1078,6 @@
         el.dataset.ultraRevealInit = '1';
         scrollRevealObserver.observe(el);
     }
-
     function cleanupReveal() {
         if (scrollRevealObserver) {
             scrollRevealObserver.disconnect();
@@ -793,7 +1090,7 @@
         }
     }
 
-    /* Наблюдение за динамически добавляемыми элементами */
+    /* ==================== MUTATION OBSERVER ==================== */
     function setupMutationObserver() {
         if (mutationObserver) return;
         if (!('MutationObserver' in window)) return;
@@ -804,10 +1101,34 @@
                 for (var j = 0; j < m.addedNodes.length; j++) {
                     var node = m.addedNodes[j];
                     if (node.nodeType !== 1) continue;
+                    if (tiltIO) {
+                        if (node.matches && node.matches(TILT_SELECTOR)) tiltIO.observe(node);
+                        if (node.querySelectorAll) {
+                            var tl = node.querySelectorAll(TILT_SELECTOR);
+                            for (var k = 0; k < tl.length; k++) tiltIO.observe(tl[k]);
+                        }
+                    }
                     if (node.matches && node.matches(REVEAL_SELECTOR)) observeRevealTarget(node);
                     if (node.querySelectorAll) {
-                        var children = node.querySelectorAll(REVEAL_SELECTOR);
-                        for (var k = 0; k < children.length; k++) observeRevealTarget(children[k]);
+                        var rl = node.querySelectorAll(REVEAL_SELECTOR);
+                        for (var l = 0; l < rl.length; l++) observeRevealTarget(rl[l]);
+                    }
+                }
+                for (var j2 = 0; j2 < m.removedNodes.length; j2++) {
+                    var rnode = m.removedNodes[j2];
+                    if (rnode.nodeType !== 1) continue;
+                    if (tiltIO && rnode.matches && rnode.matches(TILT_SELECTOR)) {
+                        tiltIO.unobserve(rnode);
+                        tiltStateMap.delete(rnode);
+                        visibleTiltSet.delete(rnode);
+                    }
+                    if (rnode.querySelectorAll && tiltIO) {
+                        var rtl = rnode.querySelectorAll(TILT_SELECTOR);
+                        for (var k2 = 0; k2 < rtl.length; k2++) {
+                            tiltIO.unobserve(rtl[k2]);
+                            tiltStateMap.delete(rtl[k2]);
+                            visibleTiltSet.delete(rtl[k2]);
+                        }
                     }
                 }
             }
@@ -821,13 +1142,12 @@
         }
     }
 
-    /* ================================================================
-       FIX: подсветка активной карточки с открытым селектом ролей
-       ================================================================ */
+    /* ==================== FIX: подсветка карточки с открытым селектом ==================== */
     function onDocumentClickForRoleCard(e) {
         if (!document.body.classList.contains('ultra-mode')) return;
         var trig = e.target && e.target.closest ? e.target.closest('.role-custom-trigger') : null;
-        setTimeout(function () {
+        if (currentOpenCardTimer) { clearTimeout(currentOpenCardTimer); currentOpenCardTimer = null; }
+        currentOpenCardTimer = setTimeout(function () {
             var els = document.querySelectorAll('.ultra-open-card');
             for (var i = 0; i < els.length; i++) els[i].classList.remove('ultra-open-card');
             if (!trig) return;
@@ -835,12 +1155,22 @@
             if (!wrap) return;
             var card = wrap.closest('.member-row');
             if (card) card.classList.add('ultra-open-card');
+            currentOpenCardTimer = null;
         }, 0);
     }
 
-    /* ================================================================
-       ИНИЦИАЛИЗАЦИЯ
-       ================================================================ */
+    /* ==================== ВИДИМОСТЬ ВКЛАДКИ ==================== */
+    function onVisibilityChange() {
+        if (document.hidden) {
+            paused = true;
+            /* Петля остановится сама при следующем тике */
+        } else {
+            paused = false;
+            startMasterLoop();
+        }
+    }
+
+    /* ==================== ИНИЦИАЛИЗАЦИЯ ==================== */
     function init() {
         createToggleButton();
         createWarningModal();
@@ -850,22 +1180,28 @@
 
         document.addEventListener('click', onMedalClick, true);
         document.addEventListener('click', onDocumentClickForRoleCard, true);
+        document.addEventListener('visibilitychange', onVisibilityChange);
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeWarningModal();
         });
 
         var saved = '0';
         try { saved = localStorage.getItem(STORAGE_KEY) || '0'; } catch (e) {}
+
         if (saved === '1') {
             document.body.classList.add('ultra-mode');
             createAurora();
+            ensureAllPaletteSprites();
+            ensureSprites();
             bindMouseTracking();
             bindTouchTracking();
             bindPointerDown();
             requestGyroscope();
             startSnow();
+            setupTiltElements();
             setupScrollReveal();
             setupMutationObserver();
+            startMasterLoop();
             updateButtonState();
         }
     }
